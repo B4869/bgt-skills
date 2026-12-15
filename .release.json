@@ -1,6 +1,6 @@
 {
  "version": "0.7.0",
- "commit": "135e49a",
+ "commit": "2f2cc71",
  "files": {
   "/CHANGELOG.md": "9f87523aaeda1a0ada0419ab6c938f1c4e34e87e97756c26a2560d407fb94d7c",
   "/SKILL.md": "f8ef74f5efe163d7676bb53aa3c9ebb232b8652fb6134bcc3dfc997ca27e270e",
@@ -17,7 +17,7 @@
   "/framework/claude/templates/GOAL.md": "e6b8800ec2375184fbf428a8560d5e9c12f2e2ef3d0457b8faf79b6865e02e6f",
   "/framework/claude/templates/backlog.md": "83b8dc384f56874d3c338e43c6db09cbcb4018999c8632c778b053b3ef8d4bed",
   "/mod/.claude-plugin/plugin.json": "da9e3e9ec05138de305e2203d670e51db21829acee260a528b12ce4a9a041181",
-  "/mod/README.md": "2c608683fa27f26bb0604d708929f8ee21d441ced4a2ea152f278a198b48f22d",
+  "/mod/README.md": "2b80774139671cd8267ababa041aa341a027f5134820d2ec24f185f82921b68f",
   "/mod/hooks/hooks.json": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828",
   "/mod/hooks/rawlog.ts": "2e17b5f2039aabaeca5fca69c2819de9d35dc5d9c96aef969da3e41152e65574",
   "/mod/hooks/register.tsx": "9c2eb1328b3cc375ba64f2060921e280dc6ce7e2d6d609fa13a493b2dfcd7aaf",

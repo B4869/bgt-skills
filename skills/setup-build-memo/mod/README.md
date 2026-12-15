@@ -4,7 +4,7 @@ Adds the project's notes — `.build-memo/GOAL.md` (if present), `.build-memo/IN
 instruction files behind the `claudeMd` context block, the same channel as CLAUDE.md and its `@imports`.
 The engine builds that block at startup, after `/clear` and after compaction, and a resumed session sends a
 file again when its text changed. Replaces the SessionStart notes hook, whose output was cut to a 2 KB
-preview past ~10 KB (P-28 in `.build-memo/INDEX.md`). The files are sent whole, with no size limit of their own.
+preview past ~10 KB. The files are sent whole, with no size limit of their own.
 
 - Hooks (`hooks/register.tsx`): `prompt.context` adds the notes; `tool.call` adds the context line and, with `turn.complete`, refreshes the row; `ui.render` on
   `StatusLine` draws the row; `prompt.submit` keeps the raw prompt log (below).
@@ -15,8 +15,7 @@ preview past ~10 KB (P-28 in `.build-memo/INDEX.md`). The files are sent whole, 
   (a fork), was withdrawn by a rewind → its line becomes `{"withdrawn":1,"ts","prompt_id"}` and the prompt's context
   says so. A cycle or a broken link proves nothing: the entry stays. The context also carries INDEX's
   `## Standing instructions` (cap 600 chars). Any failure is logged and the prompt goes on (fail open).
-  Tests: `node tools/rawlog-test/test.mjs` (fixtures), `node tools/rawlog-test/replay.mjs [--erase]` (over this
-  machine's transcripts; `--erase` cleans a log written before the mod).
+  Tests: `node tools/rawlog-test/test.mjs` (fixtures).
   Root = the session's project root; no `.build-memo/` → nothing. A `.build-memo/` counts only where the build-memo framework is
   installed (`.claude/build-memo-manifest.json`, written by the setup-build-memo skill) or in its source repo
   (`.claude/rules/build-memo-protocol.md`); otherwise nothing is added and the row says NOT LOADED (not installed).
