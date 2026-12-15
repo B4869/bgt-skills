@@ -84,16 +84,14 @@ const QUIET_TOOLS = ['Read', 'Edit', 'Write', 'Grep', 'Glob']
 
 /**
  * Where the notes live, and the files that mark the framework as installed: the installer's manifest, or the protocol
- * in its source repo. The second is the framework under its first name (notes): a repo that has not moved yet is read
- * as it is.
+ * in its source repo.
  */
-const PLACES = [
-  { folder: '.build-memo', manifest: '.claude/build-memo-manifest.json', protocol: '.claude/rules/build-memo-protocol.md' },
-  { folder: '.notes', manifest: '.claude/notes-manifest.json', protocol: '.claude/rules/notes-protocol.md' },
-] as const
+const FOLDER = '.build-memo'
+const MANIFEST = '.claude/build-memo-manifest.json'
+const PROTOCOL = '.claude/rules/build-memo-protocol.md'
 
-/** The project's notes: their folder (its name, its path), the manifest's path and the path separator. */
-type Home = { folder: string; dir: string; manifest: string; sep: string }
+/** The project's notes: their folder's path, the manifest's path and the path separator. */
+type Home = { dir: string; manifest: string; sep: string }
 
 type Note = (typeof NOTES)[number] & { path: string; content: string }
 
@@ -121,13 +119,9 @@ async function findHome($: EngineInterface): Promise<Home | 'foreign' | null> {
   const root = (await $.session.root()).replace(/[\\/]+$/, '')
   const sep = root.includes('\\') ? '\\' : '/'
   const at = (rel: string): string => `${root}${sep}${rel.replace(/\//g, sep)}`
-  for (const { folder, manifest, protocol } of PLACES) {
-    if (!(await $.fs.exists(at(folder)))) continue
-    if ((await $.fs.exists(at(manifest))) || (await $.fs.exists(at(protocol)))) {
-      return { folder, dir: at(folder), manifest: at(manifest), sep }
-    }
-  }
-  return (await $.fs.exists(at('.build-memo'))) ? 'foreign' : null
+  if (!(await $.fs.exists(at(FOLDER)))) return null
+  const isInstalled = (await $.fs.exists(at(MANIFEST))) || (await $.fs.exists(at(PROTOCOL)))
+  return isInstalled ? { dir: at(FOLDER), manifest: at(MANIFEST), sep } : 'foreign'
 }
 
 /** The transcript at `path`, read on from where the last prompt stopped, 4 MiB a call. */
@@ -151,7 +145,7 @@ async function readTranscript($: EngineInterface, path: string): Promise<Transcr
  * row), appends this prompt, and returns the line for the agent when it erased any. The log is
  * rewritten whole on a version check, so another session's write in between is retried, not lost.
  */
-async function logPrompt($: EngineInterface, { folder, dir, sep }: Home, text: string): Promise<string | null> {
+async function logPrompt($: EngineInterface, { dir, sep }: Home, text: string): Promise<string | null> {
   const raw = `${dir}${sep}.raw${sep}${RAW_FILE}`
   const session = await $.session.id()
   const info = await $.session.info()
@@ -177,7 +171,7 @@ async function logPrompt($: EngineInterface, { folder, dir, sep }: Home, text: s
       const done = await $.fs.write(raw, body, { ifVersion: stat?.version ?? 0 })
       if (!done.isSet) continue
     }
-    return erased.length > 0 ? erasedLine(`${folder}/.raw/${RAW_FILE}`, erased) : null
+    return erased.length > 0 ? erasedLine(`${FOLDER}/.raw/${RAW_FILE}`, erased) : null
   }
   throw new Error(`${raw} kept changing: 5 tries`)
 }
@@ -186,14 +180,14 @@ async function logPrompt($: EngineInterface, { folder, dir, sep }: Home, text: s
 const fmt = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 /** D-085A: nothing up to the target; over it, the file, its size vs target / ceiling, the action and when. */
-const budgetLine = (note: Note, folder: string): string | null => {
+const budgetLine = (note: Note): string | null => {
   const { budget, content } = note
   if (budget === undefined || content.length <= budget.target) return null
   const isOverCeiling = content.length > budget.ceiling
   const over = isOverCeiling
     ? `over its ceiling of ${fmt(budget.ceiling)} (target ${fmt(budget.target)}). Before the next step`
     : `over its target of ${fmt(budget.target)} (ceiling ${fmt(budget.ceiling)}). At the next checkpoint or close-out`
-  return `- ${folder}/${note.file} is ${fmt(content.length)} chars, ${over}, ${budget.action.replace('.build-memo/', `${folder}/`)}.`
+  return `- ${FOLDER}/${note.file} is ${fmt(content.length)} chars, ${over}, ${budget.action}.`
 }
 
 /**
@@ -312,10 +306,10 @@ export const register: Register = on => {
       return result
     }
 
-    const { folder, dir, sep } = home
+    const { dir, sep } = home
     const notes = await readNotes($, home)
     if (notes.length === 0) {
-      await update($, line, () => failed(`${folder}/ holds no GOAL.md, INDEX.md or NOW.md`))
+      await update($, line, () => failed(`${FOLDER}/ holds no GOAL.md, INDEX.md or NOW.md`))
       return result
     }
 
@@ -330,7 +324,7 @@ export const register: Register = on => {
     const added: InstructionFile[] = notes
       .filter(n => !below.some(f => isSamePath(f.path, n.path)))
       .map(({ path, content }) => ({ path, kind: 'project', content }))
-    const over = notes.map(n => budgetLine(n, folder)).filter((l): l is string => l !== null)
+    const over = notes.map(n => budgetLine(n)).filter((l): l is string => l !== null)
     if (over.length > 0) {
       added.push({ path: `${dir}${sep}${BUDGET_FILE}`, kind: 'project', content: `${over.join('\n')}\n` })
     }

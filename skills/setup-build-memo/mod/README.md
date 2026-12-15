@@ -20,8 +20,6 @@ preview past ~10 KB (P-28 in `.build-memo/INDEX.md`). The files are sent whole, 
   Root = the session's project root; no `.build-memo/` → nothing. A `.build-memo/` counts only where the build-memo framework is
   installed (`.claude/build-memo-manifest.json`, written by the setup-build-memo skill) or in its source repo
   (`.claude/rules/build-memo-protocol.md`); otherwise nothing is added and the row says NOT LOADED (not installed).
-  A repo still under the framework's first name (`.notes/` with `.claude/notes-manifest.json` or
-  `.claude/rules/notes-protocol.md`) is read as it is, until it is moved.
 - Status row, drawn UNDER the status line command's rows (model, limits, ctx) — the "it works" signal: no row
   after the first prompt = the mod is off or broken. Its parts come from the notes' own text (`hooks/row.ts`), so the
   agent writes nothing for it, and the model never sees it:

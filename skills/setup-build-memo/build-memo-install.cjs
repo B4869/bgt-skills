@@ -25,9 +25,6 @@ const LOOPS = ['.claude/skills/manager/', '.claude/agents/leader.md', '.claude/a
 const SCAFFOLD = ['INDEX.md', 'decisions.md', 'lessons.md'];
 const MANIFEST = '.claude/build-memo-manifest.json';
 const BASE = '.claude/build-memo-base.json.gz';   // the released texts as installed: diff and merge need them
-// The framework under its first name: its notes were in .notes/. Moving such a project is a job of its own.
-const FIRST_MANIFEST = '.claude/notes-manifest.json';
-const hasFirstName = (target) => fs.existsSync(path.join(target, FIRST_MANIFEST));
 const NOTES_GITIGNORE = ['.raw/', '*.stackdump'];
 const FEEDBACK = '.build-memo/feedback.md';
 
@@ -183,10 +180,6 @@ const feedbackLines = (target) =>
 
 function install(target, { loops, choices }) {
   if (!fs.existsSync(FRAMEWORK)) throw new Stop('no framework/ next to this script: run it from the released skill');
-  if (hasFirstName(target)) {
-    throw new Stop(`the project has the framework under its first name (${FIRST_MANIFEST}, notes in .notes/). Installing would put a second, ` +
-      'empty set of notes next to them. Moving it to the new names is a separate job, decided with the user. Nothing was changed.');
-  }
   const old = installed(target);
   if (old && compare(old.version, VERSION) > 0) {
     throw new Stop(`the project has ${old.version}, newer than this skill's ${VERSION}: update the skill first (npx skills update setup-build-memo -g)`);
@@ -325,7 +318,6 @@ function status(target) {
   say(`auto memory: ${readSettings().autoMemoryEnabled === false ? 'off' : 'on'}`);
   say(`project: ${fwd(target)}`);
   say(`project repo: ${repo ? `yes${repo.prefix ? ` (this is its subfolder ${repo.prefix})` : ''}` : 'none'}`);
-  if (hasFirstName(target)) { say('framework: under its first name (notes in .notes/): this skill does not update it, the project has to be moved first'); return; }
   if (!old) { say(`framework: not installed${fs.existsSync(notes) ? '; a .build-memo/ folder is there already' : ''}`); return; }
   say(`framework: ${old.version}${old.loops ? ' + loops' : ''}${compare(old.version, VERSION) < 0 ? ` → ${VERSION} available` : ''}`);
   const edited = plan(target, expand([...CORE, ...(old.loops ? LOOPS : [])]), old).filter((s) => s.act === 'edited');
