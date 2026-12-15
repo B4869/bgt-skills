@@ -1,0 +1,31 @@
+{
+ "version": "0.7.0",
+ "commit": "135e49a",
+ "files": {
+  "/CHANGELOG.md": "9f87523aaeda1a0ada0419ab6c938f1c4e34e87e97756c26a2560d407fb94d7c",
+  "/SKILL.md": "f8ef74f5efe163d7676bb53aa3c9ebb232b8652fb6134bcc3dfc997ca27e270e",
+  "/VERSION": "967d9afb101346667166f2e76e81910bc190488d7d41d50ca0072e9d92f00e32",
+  "/build-memo-install.cjs": "9b7b865c01133901fc1804ae1c0a49bd3b2bdf8c8cc5639d6e43469ecc54caea",
+  "/framework/claude/agents/debugger.md": "4fcf412ba90c08673721e72a0067649f2fdd1621a7393725608c57ae6ee3b594",
+  "/framework/claude/agents/leader.md": "e8ec7dd1250496d6d81b8d875423ba85f8da005e1c96ea245d7316787ecabbfa",
+  "/framework/claude/agents/reviewer.md": "6c041c9b12cfe3f9f478905cbe18b21347d25ee64530e219790cce850cc59a87",
+  "/framework/claude/agents/worker.md": "5199c111c306cfffc05344a7fc4daf95ed6522ee09fbfa6fc89143a7a245d92e",
+  "/framework/claude/build-memo-rituals.md": "daae8098c56c07de7b2f71e12cd03511e105084b28862cd9b3c40ff57544aba6",
+  "/framework/claude/build-memo-wiki.js": "d0f293901da5569a923b878f4d0107eb343340213be273c05c1600a5a816ae24",
+  "/framework/claude/rules/build-memo-protocol.md": "82dc75a732bc76c70fae797bb4df0b9ad3bf424e780f448293c770ba97a3ddd1",
+  "/framework/claude/skills/manager/SKILL.md": "6d42b0ac0e3841f4f448582b3283b4203c6f5c9b569a4de7bdb43d9651a609bb",
+  "/framework/claude/templates/GOAL.md": "e6b8800ec2375184fbf428a8560d5e9c12f2e2ef3d0457b8faf79b6865e02e6f",
+  "/framework/claude/templates/backlog.md": "83b8dc384f56874d3c338e43c6db09cbcb4018999c8632c778b053b3ef8d4bed",
+  "/mod/.claude-plugin/plugin.json": "da9e3e9ec05138de305e2203d670e51db21829acee260a528b12ce4a9a041181",
+  "/mod/README.md": "2c608683fa27f26bb0604d708929f8ee21d441ced4a2ea152f278a198b48f22d",
+  "/mod/hooks/hooks.json": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828",
+  "/mod/hooks/rawlog.ts": "2e17b5f2039aabaeca5fca69c2819de9d35dc5d9c96aef969da3e41152e65574",
+  "/mod/hooks/register.tsx": "9c2eb1328b3cc375ba64f2060921e280dc6ce7e2d6d609fa13a493b2dfcd7aaf",
+  "/mod/hooks/row.ts": "ad2008a8017d5b15451d17d8d709f52ca76baa426dd2feec64641be173d86f63",
+  "/mod/hooks/version.ts": "24c04f96fa00390e48709f42cdef40863852f5f81c57d9e58f77e19987ec20b3",
+  "/mod/types/index.d.ts": "e05bc9c64702662698cf9abfbe80158db5f6fa8abafd4b4668d88568bb03a2b4",
+  "/scaffold/INDEX.md": "1cbfc3da9e93437f0665627860a9caf68409e0a558355dd55b65f4f9570f50e5",
+  "/scaffold/decisions.md": "53471027d9e1f7501180b9cf75aabffe3563291d89cca8d6663f7f6709d1d4b3",
+  "/scaffold/lessons.md": "f4e6ed4c3889b230295054b162755cdb18287680748450e4d92da51f491e5787"
+ }
+}
