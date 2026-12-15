@@ -7,7 +7,7 @@
 //   node build-memo-install.cjs install <path> [--loops | --no-loops] [--keep <file>] [--take <file>] [--merge <file>]
 //                                               install, or update what is there
 //   node build-memo-install.cjs diff <path> <file>   what was changed in an installed file
-//   node build-memo-install.cjs uninstall <path>     remove the framework's files; .memo/ stays
+//   node build-memo-install.cjs uninstall <path>     remove the framework's files; .build-memo/ stays
 //
 // An installed file that was edited (its hash is not the manifest's), or a file of the project's own at that path, is
 // never replaced or removed unasked: install stops with exit code 2 before it changes anything, until each has a
@@ -29,7 +29,7 @@ const BASE = '.claude/build-memo-base.json.gz';   // the released texts as insta
 const FIRST_MANIFEST = '.claude/notes-manifest.json';
 const hasFirstName = (target) => fs.existsSync(path.join(target, FIRST_MANIFEST));
 const NOTES_GITIGNORE = ['.raw/', '*.stackdump'];
-const FEEDBACK = '.memo/feedback.md';
+const FEEDBACK = '.build-memo/feedback.md';
 
 const FRAMEWORK = path.join(__dirname, 'framework'), MOD = path.join(__dirname, 'mod');
 const bundled = (rel) => path.join(FRAMEWORK, rel.replace(/^\.claude\//, 'claude/'));
@@ -83,7 +83,7 @@ function projectRepo(target) {
 const hasOwnRepo = (dir) => fs.existsSync(path.join(dir, '.git'));
 
 function tracked(target, files) {
-  const r = git(target, 'ls-files', '--', ...files, MANIFEST, '.memo');
+  const r = git(target, 'ls-files', '--', ...files, MANIFEST, '.build-memo');
   return r.ok && r.out ? r.out.split('\n') : [];
 }
 
@@ -160,17 +160,17 @@ function excludeBlock(target, entries) {
 }
 
 function notesRepo(target) {
-  const notes = path.join(target, '.memo'), ignore = path.join(notes, '.gitignore');
+  const notes = path.join(target, '.build-memo'), ignore = path.join(notes, '.gitignore');
   const have = lf(read(ignore) || '').split('\n').filter(Boolean);
   const missing = NOTES_GITIGNORE.filter((l) => !have.includes(l));
   if (missing.length) write(ignore, [...have, ...missing, ''].join('\n'));
-  if (hasOwnRepo(notes)) return '.memo/.git: kept';
+  if (hasOwnRepo(notes)) return '.build-memo/.git: kept';
   const init = git(notes, 'init', '--quiet', '-b', 'main');
-  if (!init.ok) throw new Stop(`git init in .memo failed: ${init.err}`);
+  if (!init.ok) throw new Stop(`git init in .build-memo failed: ${init.err}`);
   git(notes, 'add', '-A');
   const c = git(notes, 'commit', '--quiet', '-m', `notes: their own repo, by setup-build-memo ${VERSION}`);
-  return c.ok ? '.memo/.git: created, first commit made'
-    : `.memo/.git: created, but the FIRST COMMIT FAILED (${(c.err || c.out).split('\n')[0]}): fix it, then commit by hand`;
+  return c.ok ? '.build-memo/.git: created, first commit made'
+    : `.build-memo/.git: created, but the FIRST COMMIT FAILED (${(c.err || c.out).split('\n')[0]}): fix it, then commit by hand`;
 }
 
 // The changelog's entries after `from`, up to this release.
@@ -229,12 +229,12 @@ function install(target, { loops, choices }) {
   write(path.join(target, MANIFEST), `${JSON.stringify({ package: 'build-memo', version: VERSION, loops: withLoops, updated: today(),
     feedbackSeen: feedback.length, files: Object.fromEntries(files.map((rel) => [rel, hash(texts[rel])])) }, null, 2)}\n`);
   for (const name of SCAFFOLD) {
-    const to = path.join(target, '.memo', name);
+    const to = path.join(target, '.build-memo', name);
     if (fs.existsSync(to)) continue;
     write(to, lf(fs.readFileSync(path.join(__dirname, 'scaffold', name), 'utf8')));
-    say(`  created .memo/${name}`);
+    say(`  created .build-memo/${name}`);
   }
-  say(`  ${excludeBlock(target, [...entries, MANIFEST, BASE, '.memo/'])}`);
+  say(`  ${excludeBlock(target, [...entries, MANIFEST, BASE, '.build-memo/'])}`);
   say(`  ${notesRepo(target)}`);
   if (old) report(old, feedback);
 }
@@ -275,8 +275,8 @@ function uninstall(target) {
   }
   removeFile(target, BASE);
   removeFile(target, MANIFEST);
-  say(`  ${excludeBlock(target, ['.memo/'])}`);
-  say('  .memo/ is kept, with its repo');
+  say(`  ${excludeBlock(target, ['.build-memo/'])}`);
+  say('  .build-memo/ is kept, with its repo');
 }
 
 // ── this machine ─────────────────────────────────────────────────────────────
@@ -317,7 +317,7 @@ function setMod() {
 
 function status(target) {
   const id = (cwd) => [git(cwd, 'config', 'user.name').out, git(cwd, 'config', 'user.email').out];
-  const notes = path.join(target, '.memo'), [name, email] = id(hasOwnRepo(notes) ? notes : os.tmpdir());
+  const notes = path.join(target, '.build-memo'), [name, email] = id(hasOwnRepo(notes) ? notes : os.tmpdir());
   const repo = projectRepo(target), old = installed(target);
   say(`this skill: ${VERSION}`);
   say(`git identity for the notes: ${name && email ? `${name} <${email}>` : 'MISSING: their commits will fail'}`);
@@ -326,7 +326,7 @@ function status(target) {
   say(`project: ${fwd(target)}`);
   say(`project repo: ${repo ? `yes${repo.prefix ? ` (this is its subfolder ${repo.prefix})` : ''}` : 'none'}`);
   if (hasFirstName(target)) { say('framework: under its first name (notes in .notes/): this skill does not update it, the project has to be moved first'); return; }
-  if (!old) { say(`framework: not installed${fs.existsSync(notes) ? '; a .memo/ folder is there already' : ''}`); return; }
+  if (!old) { say(`framework: not installed${fs.existsSync(notes) ? '; a .build-memo/ folder is there already' : ''}`); return; }
   say(`framework: ${old.version}${old.loops ? ' + loops' : ''}${compare(old.version, VERSION) < 0 ? ` → ${VERSION} available` : ''}`);
   const edited = plan(target, expand([...CORE, ...(old.loops ? LOOPS : [])]), old).filter((s) => s.act === 'edited');
   if (edited.length) say(`edited since the install:\n${edited.map((s) => `  ${s.rel}`).join('\n')}`);

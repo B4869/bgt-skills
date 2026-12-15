@@ -49,7 +49,7 @@ const NOTES: readonly { file: string; label: string; budget?: Budget }[] = [
       target: 5000,
       ceiling: 6500,
       action:
-        'move the later Queue items by script to .memo/queue.md, INDEX keeping the next ones and one line pointing ' +
+        'move the later Queue items by script to .build-memo/queue.md, INDEX keeping the next ones and one line pointing ' +
         'there (D-102A); if the Queue is not its large part, move other whole items down a tier',
     },
   },
@@ -88,7 +88,7 @@ const QUIET_TOOLS = ['Read', 'Edit', 'Write', 'Grep', 'Glob']
  * as it is.
  */
 const PLACES = [
-  { folder: '.memo', manifest: '.claude/build-memo-manifest.json', protocol: '.claude/rules/build-memo-protocol.md' },
+  { folder: '.build-memo', manifest: '.claude/build-memo-manifest.json', protocol: '.claude/rules/build-memo-protocol.md' },
   { folder: '.notes', manifest: '.claude/notes-manifest.json', protocol: '.claude/rules/notes-protocol.md' },
 ] as const
 
@@ -97,7 +97,7 @@ type Home = { folder: string; dir: string; manifest: string; sep: string }
 
 type Note = (typeof NOTES)[number] & { path: string; content: string }
 
-/** The raw prompt log under .memo/.raw/ (D-144A; the raw-log hook's file before it). */
+/** The raw prompt log under .build-memo/.raw/ (D-144A; the raw-log hook's file before it). */
 const RAW_FILE = 'prompts.jsonl'
 
 /** `$.fs.read` returns at most 4 MiB a call. */
@@ -114,7 +114,7 @@ const isHandBack = (text: string): boolean =>
 const transcripts = new Map<string, Transcript>()
 
 /**
- * The project's notes where the framework is installed; 'foreign' for a `.memo/` without it (some other tool's: not
+ * The project's notes where the framework is installed; 'foreign' for a `.build-memo/` without it (some other tool's: not
  * ours to read); null without any.
  */
 async function findHome($: EngineInterface): Promise<Home | 'foreign' | null> {
@@ -127,7 +127,7 @@ async function findHome($: EngineInterface): Promise<Home | 'foreign' | null> {
       return { folder, dir: at(folder), manifest: at(manifest), sep }
     }
   }
-  return (await $.fs.exists(at('.memo'))) ? 'foreign' : null
+  return (await $.fs.exists(at('.build-memo'))) ? 'foreign' : null
 }
 
 /** The transcript at `path`, read on from where the last prompt stopped, 4 MiB a call. */
@@ -193,7 +193,7 @@ const budgetLine = (note: Note, folder: string): string | null => {
   const over = isOverCeiling
     ? `over its ceiling of ${fmt(budget.ceiling)} (target ${fmt(budget.target)}). Before the next step`
     : `over its target of ${fmt(budget.target)} (ceiling ${fmt(budget.ceiling)}). At the next checkpoint or close-out`
-  return `- ${folder}/${note.file} is ${fmt(content.length)} chars, ${over}, ${budget.action.replace('.memo/', `${folder}/`)}.`
+  return `- ${folder}/${note.file} is ${fmt(content.length)} chars, ${over}, ${budget.action.replace('.build-memo/', `${folder}/`)}.`
 }
 
 /**
@@ -285,7 +285,7 @@ async function refresh($: EngineInterface): Promise<void> {
   }
 }
 
-const isNotesPath = (path: string): boolean => /(^|[\\/])\.(memo|notes)[\\/]/.test(path)
+const isNotesPath = (path: string): boolean => /(^|[\\/])\.(build-memo|notes)[\\/]/.test(path)
 
 const loaded = (text: string): NotesLine => ({ text, isLoaded: true })
 const failed = (why: string): NotesLine => ({ text: `NOT LOADED · ${why}`.slice(0, 200), isLoaded: false })
@@ -308,7 +308,7 @@ export const register: Register = on => {
       return result
     }
     if (home === 'foreign') {
-      await update($, line, () => failed('.memo/ found, build-memo framework not installed (no .claude/build-memo-manifest.json)'))
+      await update($, line, () => failed('.build-memo/ found, build-memo framework not installed (no .claude/build-memo-manifest.json)'))
       return result
     }
 
@@ -374,7 +374,7 @@ export const register: Register = on => {
     }
   })
 
-  // D-144A, D-147A: each prompt of the user's is logged to .memo/.raw/ (a withdrawn one erased) and
+  // D-144A, D-147A: each prompt of the user's is logged to .build-memo/.raw/ (a withdrawn one erased) and
   // carries INDEX's standing instructions. A failure here never stops the prompt: it is logged.
   on('prompt.submit', async ($, e, next) => {
     if (e.isMeta || e.command !== undefined || SKIP_ORIGINS.includes(e.origin.kind) || isHandBack(e.text)) return next(e)
@@ -394,7 +394,7 @@ export const register: Register = on => {
     return next(context.length > 0 ? { ...e, context: [...(e.context ?? []), ...context] } : e)
   }).catch(($, e, next) => next(e)) // fail open: the prompt goes in whatever this hook did
 
-  // The row follows the notes: after an Edit or Write under .memo/ (above) and at the end of every
+  // The row follows the notes: after an Edit or Write under .build-memo/ (above) and at the end of every
   // turn, a subagent's too, which also catches what a shell command wrote. The model never sees it.
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)

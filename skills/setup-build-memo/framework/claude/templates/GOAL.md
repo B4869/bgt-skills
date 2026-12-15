@@ -1,6 +1,6 @@
 # GOAL — <short name>
 The user's: written with the user in PLAN, changed only by an amendment the user approves (§ Amendments). Copy to
-`.memo/GOAL.md` in PLAN; the build-memo mod injects it while the goal is open. Size: under 6,000 chars (the loader
+`.build-memo/GOAL.md` in PLAN; the build-memo mod injects it while the goal is open. Size: under 6,000 chars (the loader
 warns); over it, the Amendments' quotes move to the Manager's now/log.md, never the user's own sections.
 Branch: goal/<name> from <the user's branch>
 Phases: implement → review → acceptance   <INDEX's `Loop phases:` line instead, if it has one; a repo phase goes before acceptance: <name> (by .claude/agents/<file>); one a person runs goes into acceptance>
@@ -20,7 +20,7 @@ Why: [USER] ✎ "<their reason>"   <or: read as: <the reading the user said yes 
 
 ## Constraints  (one line each: what the work must keep that the code and docs do not say)
 - <e.g. data saved by older versions still loads>
-- <a long behavior spec: `.memo/loop/spec.md`, approved with GOAL and changed like it>
+- <a long behavior spec: `.build-memo/loop/spec.md`, approved with GOAL and changed like it>
 
 ## Hard stops  (this project's, beyond the loop rules' list)
 - none   <or e.g. a change to a save format that older worlds cannot read>

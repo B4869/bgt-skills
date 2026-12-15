@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // build-memo-wiki.js: the notes' knowledge pages and decision log, by script (D-140A, D-141A). Run from the project root
-// (or below it); it finds .memo/ upward. Reads only, writes nothing.
+// (or below it); it finds .build-memo/ upward. Reads only, writes nothing.
 //   node .claude/build-memo-wiki.js lint              pages over 8,000 chars, the catalog vs the pages, line pointers into
 //                                                 an overwritten file, D/L header shape; silent when clean (exit 1 if not)
 //   node .claude/build-memo-wiki.js in-force [word]   decisions in force (status not "superseded …"), one line each,
@@ -21,8 +21,8 @@ const ID_LIKE = /^#{1,6}\s+[A-Za-z]+-?\d+/;   // a heading whose first word is i
 
 function findNotes() {
   for (let d = process.cwd(); ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, '.memo'))) return path.join(d, '.memo');
-    if (path.dirname(d) === d) { console.error('build-memo-wiki: no .memo/ here or above'); process.exit(2); }
+    if (fs.existsSync(path.join(d, '.build-memo'))) return path.join(d, '.build-memo');
+    if (path.dirname(d) === d) { console.error('build-memo-wiki: no .build-memo/ here or above'); process.exit(2); }
   }
 }
 const NOTES = findNotes();

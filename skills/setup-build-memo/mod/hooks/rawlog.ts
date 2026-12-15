@@ -151,7 +151,7 @@ export function erasedLine(file: string, erased: readonly Erased[]): string {
     .join(', ')
   return (
     `build-memo: ${file} ${which} ${erased.length > 1 ? 'were' : 'was'} withdrawn by a rewind; its text is ` +
-    'erased. Notes written from it are void: fix them (git -C .memo diff), and do not record the answer to this ' +
+    'erased. Notes written from it are void: fix them (git -C .build-memo diff), and do not record the answer to this ' +
     'prompt twice.'
   )
 }

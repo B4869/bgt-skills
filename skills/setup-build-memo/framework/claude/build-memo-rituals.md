@@ -22,10 +22,10 @@ Read when a close-out starts, when work is parked or resumed, or when new work s
 - NOW.md and INDEX's Now line always name the same one work, so a reset brings back the right one. When new work
   starts while NOW.md holds other work: a no-id topic the new ticket continues becomes the ticket (the id goes into its
   title and Now line; the file stays); other work is closed out first, or parked if it will resume later: its NOW.md
-  (+ now/) moves to `.memo/parked/` and its line to Waiting for the user (`resume · …`). On resume both move back.
+  (+ now/) moves to `.build-memo/parked/` and its line to Waiting for the user (`resume · …`). On resume both move back.
 
 ## Where closed and parked work goes
-- `.memo/archive/YYYY-MM-DD_T-xx.md` (no id: `YYYY-MM-DD_<slug>.md`) — closed NOW.md with a 3-line summary on top;
+- `.build-memo/archive/YYYY-MM-DD_T-xx.md` (no id: `YYYY-MM-DD_<slug>.md`) — closed NOW.md with a 3-line summary on top;
   with now/ it is a folder `archive/YYYY-MM-DD_T-xx/` or `…_<slug>/` (NOW.md + now/).
-- `.memo/parked/T-xx.md` (no id: `parked/<slug>.md`; a folder with now/)
+- `.build-memo/parked/T-xx.md` (no id: `parked/<slug>.md`; a folder with now/)
   — NOW.md of parked work (§ New work, parking, resuming).
