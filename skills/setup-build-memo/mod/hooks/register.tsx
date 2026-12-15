@@ -17,7 +17,7 @@ import {
 import { DIM_PART, goalName, rowText } from './row'
 import { VERSION } from './version'
 
-// notes-loader (T-15): adds the project's notes to the instruction files behind the claudeMd
+// build-memo (T-15): adds the project's notes to the instruction files behind the claudeMd
 // context block, the channel CLAUDE.md and its @imports travel in. The engine asks
 // `prompt.context` once per conversation and again after /clear and compaction, and a resumed
 // thread sends a file again when its text differs. Replaces the SessionStart notes hook, whose
@@ -49,7 +49,7 @@ const NOTES: readonly { file: string; label: string; budget?: Budget }[] = [
       target: 5000,
       ceiling: 6500,
       action:
-        'move the later Queue items by script to .notes/queue.md, INDEX keeping the next ones and one line pointing ' +
+        'move the later Queue items by script to .memo/queue.md, INDEX keeping the next ones and one line pointing ' +
         'there (D-102A); if the Queue is not its large part, move other whole items down a tier',
     },
   },
@@ -59,16 +59,16 @@ const NOTES: readonly { file: string; label: string; budget?: Budget }[] = [
     budget: {
       target: 10000,
       ceiling: 13000,
-      action: 'move settled items into now/ by script (notes-protocol.md § now/), NOW.md keeping a one-line gist',
+      action: 'move settled items into now/ by script (build-memo-protocol.md § now/), NOW.md keeping a one-line gist',
     },
   },
 ]
 
 /** The over-budget lines go in as one instruction file of their own, apart from the notes' text (D-026A). */
-const BUDGET_FILE = '(notes-loader) over budget'
+const BUDGET_FILE = '(build-memo) over budget'
 
 /** The line about a repo whose framework is older than this mod: a file of its own too. */
-const VERSION_FILE = '(notes-loader) framework version'
+const VERSION_FILE = '(build-memo) framework version'
 
 /** D-094A: at this share of the compaction window the agent is told, once per compaction cycle, to write. */
 const CONTEXT_SHARE = 0.7
@@ -82,12 +82,22 @@ const MIN_WINDOW = 100_000
  */
 const QUIET_TOOLS = ['Read', 'Edit', 'Write', 'Grep', 'Glob']
 
-/** Either file marks the notes framework as installed: the installer's manifest, or the protocol in its source repo. */
-const INSTALL_MARKS = ['.claude/notes-manifest.json', '.claude/rules/notes-protocol.md'] as const
+/**
+ * Where the notes live, and the files that mark the framework as installed: the installer's manifest, or the protocol
+ * in its source repo. The second is the framework under its first name (notes): a repo that has not moved yet is read
+ * as it is.
+ */
+const PLACES = [
+  { folder: '.memo', manifest: '.claude/build-memo-manifest.json', protocol: '.claude/rules/build-memo-protocol.md' },
+  { folder: '.notes', manifest: '.claude/notes-manifest.json', protocol: '.claude/rules/notes-protocol.md' },
+] as const
+
+/** The project's notes: their folder (its name, its path), the manifest's path and the path separator. */
+type Home = { folder: string; dir: string; manifest: string; sep: string }
 
 type Note = (typeof NOTES)[number] & { path: string; content: string }
 
-/** The raw prompt log under .notes/.raw/ (D-144A; the raw-log hook's file before it). */
+/** The raw prompt log under .memo/.raw/ (D-144A; the raw-log hook's file before it). */
 const RAW_FILE = 'prompts.jsonl'
 
 /** `$.fs.read` returns at most 4 MiB a call. */
@@ -103,14 +113,21 @@ const isHandBack = (text: string): boolean =>
 /** Transcripts read so far, by path: a prompt reads only what was appended since (a reload starts over). */
 const transcripts = new Map<string, Transcript>()
 
-/** The project's `.notes/` and its path separator, where the framework is installed; else null. */
-async function notesDir($: EngineInterface): Promise<{ dir: string; sep: string } | null> {
+/**
+ * The project's notes where the framework is installed; 'foreign' for a `.memo/` without it (some other tool's: not
+ * ours to read); null without any.
+ */
+async function findHome($: EngineInterface): Promise<Home | 'foreign' | null> {
   const root = (await $.session.root()).replace(/[\\/]+$/, '')
   const sep = root.includes('\\') ? '\\' : '/'
-  const dir = `${root}${sep}.notes`
-  if (!(await $.fs.exists(dir))) return null
-  const marks = INSTALL_MARKS.map(rel => `${root}${sep}${rel.replace(/\//g, sep)}`)
-  return (await Promise.all(marks.map(p => $.fs.exists(p)))).some(Boolean) ? { dir, sep } : null
+  const at = (rel: string): string => `${root}${sep}${rel.replace(/\//g, sep)}`
+  for (const { folder, manifest, protocol } of PLACES) {
+    if (!(await $.fs.exists(at(folder)))) continue
+    if ((await $.fs.exists(at(manifest))) || (await $.fs.exists(at(protocol)))) {
+      return { folder, dir: at(folder), manifest: at(manifest), sep }
+    }
+  }
+  return (await $.fs.exists(at('.memo'))) ? 'foreign' : null
 }
 
 /** The transcript at `path`, read on from where the last prompt stopped, 4 MiB a call. */
@@ -134,7 +151,8 @@ async function readTranscript($: EngineInterface, path: string): Promise<Transcr
  * row), appends this prompt, and returns the line for the agent when it erased any. The log is
  * rewritten whole on a version check, so another session's write in between is retried, not lost.
  */
-async function logPrompt($: EngineInterface, raw: string, text: string): Promise<string | null> {
+async function logPrompt($: EngineInterface, { folder, dir, sep }: Home, text: string): Promise<string | null> {
+  const raw = `${dir}${sep}.raw${sep}${RAW_FILE}`
   const session = await $.session.id()
   const info = await $.session.info()
   const id = info.promptId ?? ''
@@ -159,7 +177,7 @@ async function logPrompt($: EngineInterface, raw: string, text: string): Promise
       const done = await $.fs.write(raw, body, { ifVersion: stat?.version ?? 0 })
       if (!done.isSet) continue
     }
-    return erased.length > 0 ? erasedLine(`.notes/.raw/${RAW_FILE}`, erased) : null
+    return erased.length > 0 ? erasedLine(`${folder}/.raw/${RAW_FILE}`, erased) : null
   }
   throw new Error(`${raw} kept changing: 5 tries`)
 }
@@ -168,19 +186,19 @@ async function logPrompt($: EngineInterface, raw: string, text: string): Promise
 const fmt = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 /** D-085A: nothing up to the target; over it, the file, its size vs target / ceiling, the action and when. */
-const budgetLine = (note: Note): string | null => {
+const budgetLine = (note: Note, folder: string): string | null => {
   const { budget, content } = note
   if (budget === undefined || content.length <= budget.target) return null
   const isOverCeiling = content.length > budget.ceiling
   const over = isOverCeiling
     ? `over its ceiling of ${fmt(budget.ceiling)} (target ${fmt(budget.target)}). Before the next step`
     : `over its target of ${fmt(budget.target)} (ceiling ${fmt(budget.ceiling)}). At the next checkpoint or close-out`
-  return `- .notes/${note.file} is ${fmt(content.length)} chars, ${over}, ${budget.action}.`
+  return `- ${folder}/${note.file} is ${fmt(content.length)} chars, ${over}, ${budget.action.replace('.memo/', `${folder}/`)}.`
 }
 
 /**
  * The framework version a repo's manifest names, when it is older than this mod's; else null. One mod serves every
- * repo of the machine, so after a skill update each repo is behind until /notes-setup runs there. Before 0.7.0 the
+ * repo of the machine, so after a skill update each repo is behind until /setup-build-memo runs there. Before 0.7.0 the
  * manifest named a commit, so anything but a number is older. An unreadable manifest says nothing.
  */
 const behind = (manifest: string): string | null => {
@@ -199,26 +217,26 @@ const behind = (manifest: string): string | null => {
 
 /** What the agent does about it: the user starts the update, as it can change files of theirs. */
 const behindLine = (version: string): string =>
-  `- This repo's notes framework is ${version}, older than the notes-loader's ${VERSION}, so a loader line may name a rule ` +
-  'this repo does not have yet. Tell the user once: typing /notes-setup here updates it.\n'
+  `- This repo's build-memo framework is ${version}, older than the build-memo mod's ${VERSION}, so a loader line may name a rule ` +
+  'this repo does not have yet. Tell the user once: typing /setup-build-memo here updates it.\n'
 
 /** D-094A's line: the context in use vs the compaction window, and what to write now. */
 const contextLine = (tokens: number, window: number): string =>
-  `notes-loader: the context is at ${Math.floor((tokens / window) * 100)} % of the compaction window ` +
+  `build-memo: the context is at ${Math.floor((tokens / window) * 100)} % of the compaction window ` +
   `(${fmt(tokens)} of ${fmt(window)} tokens), and a compaction can come mid-step. Write what the next step needs ` +
   'into NOW.md now: a So far line in Current state, details in now/.'
 
 const isSamePath = (a: string, b: string): boolean =>
   a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase()
 
-/** The row drawn under the status line command's output; null draws no row (no `.notes/`). */
-const line = atom({ plugin: 'notes-loader', key: 'line' } as const, null)
+/** The row drawn under the status line command's output; null draws no row (no notes). */
+const line = atom({ plugin: 'build-memo', key: 'line' } as const, null)
 
 /** Whether notes were added at the last context build, and the compaction cycle's context line (D-094A). */
-const cycle = atom({ plugin: 'notes-loader', key: 'cycle' } as const, { isLoaded: false, isSent: false } as ContextCycle)
+const cycle = atom({ plugin: 'build-memo', key: 'cycle' } as const, { isLoaded: false, isSent: false } as ContextCycle)
 
 /** The notes that exist, in NOTES' order. */
-async function readNotes($: EngineInterface, dir: string, sep: string): Promise<Note[]> {
+async function readNotes($: EngineInterface, { dir, sep }: Home): Promise<Note[]> {
   const notes: Note[] = []
   for (const note of NOTES) {
     const path = `${dir}${sep}${note.file}`
@@ -228,8 +246,7 @@ async function readNotes($: EngineInterface, dir: string, sep: string): Promise<
 }
 
 /** The version a repo's manifest names when it is older than this mod's, else null. */
-async function oldFramework($: EngineInterface, dir: string, sep: string): Promise<string | null> {
-  const manifest = `${dir.slice(0, -'.notes'.length)}.claude${sep}notes-manifest.json`
+async function oldFramework($: EngineInterface, { manifest }: Home): Promise<string | null> {
   return (await $.fs.exists(manifest)) ? behind(await $.fs.read(manifest).catch(() => '')) : null
 }
 
@@ -237,7 +254,7 @@ async function oldFramework($: EngineInterface, dir: string, sep: string): Promi
  * The row's text: `T-15 · step 2/4 (⏳ 3 waiting for you)` (row.ts), plus a warning only where the user
  * has to know: a note past its ceiling (up to it the agent's own budget line is enough), an old framework.
  */
-async function summary($: EngineInterface, dir: string, sep: string, notes: readonly Note[], old: string | null): Promise<string> {
+async function summary($: EngineInterface, { dir, sep }: Home, notes: readonly Note[], old: string | null): Promise<string> {
   const text = (file: string): string => notes.find(n => n.file === file)?.content ?? ''
   const now = text('NOW.md')
   const backlog = `${dir}${sep}loop${sep}backlog.md`
@@ -247,7 +264,7 @@ async function summary($: EngineInterface, dir: string, sep: string, notes: read
     ...notes
       .filter(n => n.budget !== undefined && n.content.length > n.budget.ceiling)
       .map(n => `⚠ ${n.label} ${fmt(n.content.length)}/${fmt(n.budget?.ceiling ?? 0)} chars`),
-    ...(old === null ? [] : [`⚠ framework ${old} < ${VERSION}: /notes-setup`]),
+    ...(old === null ? [] : [`⚠ framework ${old} < ${VERSION}: /setup-build-memo`]),
   ].join(' · ')
 }
 
@@ -259,17 +276,16 @@ async function refresh($: EngineInterface): Promise<void> {
   try {
     const shown = await read($, line)
     if (shown === null || !shown.isLoaded) return
-    const found = await notesDir($)
-    if (found === null) return
-    const { dir, sep } = found
-    const text = await summary($, dir, sep, await readNotes($, dir, sep), await oldFramework($, dir, sep))
+    const home = await findHome($)
+    if (home === null || home === 'foreign') return
+    const text = await summary($, home, await readNotes($, home), await oldFramework($, home))
     if (text !== shown.text) await update($, line, () => loaded(text))
   } catch (error) {
-    $.ui.log(`notes-loader: the row was not refreshed: ${errorText(error)}`)
+    $.ui.log(`build-memo: the row was not refreshed: ${errorText(error)}`)
   }
 }
 
-const isNotesPath = (path: string): boolean => /(^|[\\/])\.notes[\\/]/.test(path)
+const isNotesPath = (path: string): boolean => /(^|[\\/])\.(memo|notes)[\\/]/.test(path)
 
 const loaded = (text: string): NotesLine => ({ text, isLoaded: true })
 const failed = (why: string): NotesLine => ({ text: `NOT LOADED · ${why}`.slice(0, 200), isLoaded: false })
@@ -286,25 +302,20 @@ export const register: Register = on => {
     // Each context build (startup, /clear, compaction) starts a compaction cycle; notes added → isLoaded.
     await update($, cycle, () => ({ isLoaded: false, isSent: false }))
 
-    const root = (await $.session.root()).replace(/[\\/]+$/, '')
-    const sep = root.includes('\\') ? '\\' : '/'
-    const dir = `${root}${sep}.notes`
-    if (!(await $.fs.exists(dir))) {
+    const home = await findHome($)
+    if (home === null) {
       await update($, line, () => null)
       return result
     }
-
-    // A `.notes/` of some other tool is not ours: add notes only where the framework is installed
-    // (the notes-setup skill wrote the manifest) or in its source repo (the protocol file, no manifest).
-    const marks = INSTALL_MARKS.map(rel => `${root}${sep}${rel.replace(/\//g, sep)}`)
-    if (!(await Promise.all(marks.map(p => $.fs.exists(p)))).some(Boolean)) {
-      await update($, line, () => failed('.notes/ found, notes framework not installed (no .claude/notes-manifest.json)'))
+    if (home === 'foreign') {
+      await update($, line, () => failed('.memo/ found, build-memo framework not installed (no .claude/build-memo-manifest.json)'))
       return result
     }
 
-    const notes = await readNotes($, dir, sep)
+    const { folder, dir, sep } = home
+    const notes = await readNotes($, home)
     if (notes.length === 0) {
-      await update($, line, () => failed('.notes/ holds no GOAL.md, INDEX.md or NOW.md'))
+      await update($, line, () => failed(`${folder}/ holds no GOAL.md, INDEX.md or NOW.md`))
       return result
     }
 
@@ -319,13 +330,13 @@ export const register: Register = on => {
     const added: InstructionFile[] = notes
       .filter(n => !below.some(f => isSamePath(f.path, n.path)))
       .map(({ path, content }) => ({ path, kind: 'project', content }))
-    const over = notes.map(budgetLine).filter((l): l is string => l !== null)
+    const over = notes.map(n => budgetLine(n, folder)).filter((l): l is string => l !== null)
     if (over.length > 0) {
       added.push({ path: `${dir}${sep}${BUDGET_FILE}`, kind: 'project', content: `${over.join('\n')}\n` })
     }
-    const old = await oldFramework($, dir, sep)
+    const old = await oldFramework($, home)
     if (old !== null) added.push({ path: `${dir}${sep}${VERSION_FILE}`, kind: 'project', content: behindLine(old) })
-    const text = await summary($, dir, sep, notes, old)
+    const text = await summary($, home, notes, old)
     await update($, line, () => loaded(text))
     await update($, cycle, () => ({ isLoaded: true, isSent: false }))
     return { ...result, instructionFiles: [...below, ...added] }
@@ -363,28 +374,27 @@ export const register: Register = on => {
     }
   })
 
-  // D-144A, D-147A: each prompt of the user's is logged to .notes/.raw/ (a withdrawn one erased) and
+  // D-144A, D-147A: each prompt of the user's is logged to .memo/.raw/ (a withdrawn one erased) and
   // carries INDEX's standing instructions. A failure here never stops the prompt: it is logged.
   on('prompt.submit', async ($, e, next) => {
     if (e.isMeta || e.command !== undefined || SKIP_ORIGINS.includes(e.origin.kind) || isHandBack(e.text)) return next(e)
     const context: string[] = []
     try {
-      const notes = await notesDir($)
-      if (notes !== null) {
-        const { dir, sep } = notes
-        const erased = await logPrompt($, `${dir}${sep}.raw${sep}${RAW_FILE}`, e.text)
+      const home = await findHome($)
+      if (home !== null && home !== 'foreign') {
+        const erased = await logPrompt($, home, e.text)
         if (erased !== null) context.push(erased)
-        const index = `${dir}${sep}INDEX.md`
+        const index = `${home.dir}${home.sep}INDEX.md`
         const standing = (await $.fs.exists(index)) ? standingLine(await $.fs.read(index)) : null
         if (standing !== null) context.push(standing)
       }
     } catch (error) {
-      $.ui.log(`notes-loader: the raw log failed: ${errorText(error)}`)
+      $.ui.log(`build-memo: the raw log failed: ${errorText(error)}`)
     }
     return next(context.length > 0 ? { ...e, context: [...(e.context ?? []), ...context] } : e)
   }).catch(($, e, next) => next(e)) // fail open: the prompt goes in whatever this hook did
 
-  // The row follows the notes: after an Edit or Write under .notes/ (above) and at the end of every
+  // The row follows the notes: after an Edit or Write under .memo/ (above) and at the end of every
   // turn, a subagent's too, which also catches what a shell command wrote. The model never sees it.
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)

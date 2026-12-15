@@ -150,8 +150,8 @@ export function erasedLine(file: string, erased: readonly Erased[]): string {
     .map(x => `line ${x.line} ("${x.text.replace(/\s+/g, ' ').slice(0, 60)}${x.text.length > 60 ? '…' : ''}")`)
     .join(', ')
   return (
-    `notes-loader: ${file} ${which} ${erased.length > 1 ? 'were' : 'was'} withdrawn by a rewind; its text is ` +
-    'erased. Notes written from it are void: fix them (git -C .notes diff), and do not record the answer to this ' +
+    `build-memo: ${file} ${which} ${erased.length > 1 ? 'were' : 'was'} withdrawn by a rewind; its text is ` +
+    'erased. Notes written from it are void: fix them (git -C .memo diff), and do not record the answer to this ' +
     'prompt twice.'
   )
 }

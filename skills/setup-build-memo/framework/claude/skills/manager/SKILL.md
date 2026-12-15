@@ -14,17 +14,17 @@ Arguments: the work → § PLAN · `review <scope>` → § A review outside a go
 Tiny work (one or two small changes): say a loop costs more than it saves; the user decides.
 
 ## Files: one writer each; a subagent Reads its own file and GOAL from disk
-- You: `.notes/NOW.md` + now/, INDEX, and `.notes/GOAL.md` with the user only (from `.claude/templates/GOAL.md`; a long
-  behavior spec in `.notes/loop/spec.md`, approved and changed like GOAL). One NOW.md holds the whole job from intake
-  on (NOW.md holds other work → notes-rituals.md first). Its status line:
+- You: `.memo/NOW.md` + now/, INDEX, and `.memo/GOAL.md` with the user only (from `.claude/templates/GOAL.md`; a long
+  behavior spec in `.memo/loop/spec.md`, approved and changed like GOAL). One NOW.md holds the whole job from intake
+  on (NOW.md holds other work → build-memo-rituals.md first). Its status line:
   `Status: goal <name> · <phase> · running: <role> <agent id> · resume: /manager resume`.
   now/log.md: the user's answers, each phase's model + effort and why, your [AGENT] defaults (options + why); a gist
   in NOW.md.
-- Leader: `.notes/loop/backlog.md` · Worker: `.notes/loop/tickets/T-xx.md` · Reviewer: `.notes/loop/reviews/<date>_<batch>.md`
+- Leader: `.memo/loop/backlog.md` · Worker: `.memo/loop/tickets/T-xx.md` · Reviewer: `.memo/loop/reviews/<date>_<batch>.md`
   · debugger: none.
-- Commit by path: `git -C .notes add -- <paths>`, then `git -C .notes commit -m "…" -- <paths>`; never -a or add -A
+- Commit by path: `git -C .memo add -- <paths>`, then `git -C .memo commit -m "…" -- <paths>`; never -a or add -A
   while a phase runs (it commits too); an index.lock error → retry.
-- `.notes/loop/STOP` exists or the user says stop → spawn nothing new; stop MANUAL when the running phase returns.
+- `.memo/loop/STOP` exists or the user says stop → spawn nothing new; stop MANUAL when the running phase returns.
 
 ## PLAN: with the user; ask here, never later (the run asks no questions)
 PLAN is done when GOAL.md and loop/backlog.md exist, the user said yes to one playback of both, and every answer is in
@@ -35,7 +35,7 @@ now/log.md.
   Phases line is the repo's own, from `Loop phases:` in INDEX's standing instructions, if there is one. Done when each section the user owns is unambiguous and each
   Done when item checkable: a command or an observable check; a check over a diff names what it excludes.
 - Analysis: spawn a fresh Leader (`subagent_type: leader`; your model + effort pick, D-021A's ladder as a guide, the
-  reason in now/log.md): "analysis: .notes/GOAL.md". It returns before any Worker. Check that its backlog covers every
+  reason in now/log.md): "analysis: .memo/GOAL.md". It returns before any Worker. Check that its backlog covers every
   Done when item and nothing out of scope; put its GOAL questions to the user; a GOAL change → SendMessage that Leader
   to update the backlog.
 - The stop: one playback: GOAL in plain words, Done when items exact; the backlog's tickets, batches, levels, deps,
@@ -43,12 +43,12 @@ now/log.md.
 
 ## The run: decide for the user, never ask mid-run
 On the yes: commit both repos; `git switch -c goal/<name>` from the user's branch; propose /goal with this condition
-(else give the user the line): "Every Done when check of .notes/GOAL.md ran after the last commit and passed, its output
+(else give the user the line): "Every Done when check of .memo/GOAL.md ran after the last commit and passed, its output
 shown here; or the run stopped BLOCKED or MANUAL with now/ref.md § End report written". Then per batch
 (`### B<n>` in backlog.md), in order:
-- Implement: a fresh Leader: "implement B<n>; files .notes/loop/backlog.md, .notes/GOAL.md". Never the analysis Leader
+- Implement: a fresh Leader: "implement B<n>; files .memo/loop/backlog.md, .memo/GOAL.md". Never the analysis Leader
   resumed: a fresh one proves the files carry the plan.
-- Review: a fresh Reviewer (`subagent_type: reviewer`): "review B<n>; record .notes/loop/reviews/<date>_B<n>.md;
+- Review: a fresh Reviewer (`subagent_type: reviewer`): "review B<n>; record .memo/loop/reviews/<date>_B<n>.md;
   scope: B<n>'s code commits on goal/<name> since <the last Reviewed up to, else the branch point>; criteria: those
   tickets' done: and the Done when items they cover".
 - Its verdict: ship → the next batch · rework → a fresh Leader: "rework B<n> from <record>", then a fresh Reviewer on
@@ -58,7 +58,7 @@ shown here; or the run stopped BLOCKED or MANUAL with now/ref.md § End report w
   I-n made in one batch and used in another, the full tests, every Done when item).
 - Repo phases, from GOAL's Phases line, after the review: spawn the phase's agent file with the scope; its failures →
   a fresh Leader adds tickets (as a rework), then a review. A phase a person runs → the end. Adding one is the repo
-  agent's job: `.claude/agents/<phase>.md` takes the scope and GOAL, writes only its record in `.notes/loop/`, ends
+  agent's job: `.claude/agents/<phase>.md` takes the scope and GOAL, writes only its record in `.memo/loop/`, ends
   with a fixed report (STATUS pass | fail · FINDINGS · STEPS FOR THE USER), and is named in INDEX's `Loop phases:`
   line, so each later GOAL has it.
 Leaders and Reviewers run in the background: talk with the user meanwhile; a finished phase arrives as a notification.
@@ -88,10 +88,10 @@ Stop DONE (every batch shipped or blocked) · BLOCKED (only hard stops or stalle
   only by an amendment the user approves (`## Amendments`: A-n · date · [USER] quote · what changed).
 - The user merges goal/<name>. Commits after your last Done when run → run the checks again first.
 - Close-out, after the user's review: promote only what later work reuses (decisions, lessons, knowledge), then
-  `node .claude/notes-wiki.js lint` and read the knowledge pages the goal touched for contradictions and superseded
+  `node .claude/build-memo-wiki.js lint` and read the knowledge pages the goal touched for contradictions and superseded
   claims (D-141A); move GOAL.md,
-  NOW.md + now/ and loop/ to `.notes/archive/YYYY-MM-DD_<goal>/`; one archive/history.md line; INDEX; commit. Other work
-  before the user's review → park NOW.md + GOAL.md in `.notes/parked/<goal>/` (loop/ stays).
+  NOW.md + now/ and loop/ to `.memo/archive/YYYY-MM-DD_<goal>/`; one archive/history.md line; INDEX; commit. Other work
+  before the user's review → park NOW.md + GOAL.md in `.memo/parked/<goal>/` (loop/ stays).
 
 ## Restart: any agent is replaced by a fresh one that orients from its file
 - After a compaction you have NOW.md and GOAL injected and this skill re-attached: orient from NOW.md's status line.
@@ -105,5 +105,5 @@ Stop DONE (every batch shipped or blocked) · BLOCKED (only hard stops or stalle
 ## A review outside a goal (any scope the user names)
 Resolve the scope to commits or files and echo it in one line; ask once, only if it is truly ambiguous; too big for one
 Reviewer → a rough cost and an offer to split, the user picks. Spawn a fresh Reviewer with the scope and the record
-`.notes/reviews/YYYY-MM-DD_<scope>.md`. An open NOW.md waits untouched. Report its verdict; rework or reject → its
-proposed tickets, for the user to decide. `.notes/` is not reviewed unless asked.
+`.memo/reviews/YYYY-MM-DD_<scope>.md`. An open NOW.md waits untouched. Report its verdict; rework or reject → its
+proposed tickets, for the user to decide. `.memo/` is not reviewed unless asked.

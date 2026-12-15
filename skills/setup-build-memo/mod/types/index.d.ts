@@ -9,6 +9,6 @@ export type ContextCycle = { isLoaded: boolean; isSent: boolean; window?: number
 
 declare module 'claude-code' {
   interface PluginState {
-    'notes-loader': { line: NotesLine | null; cycle: ContextCycle }
+    'build-memo': { line: NotesLine | null; cycle: ContextCycle }
   }
 }

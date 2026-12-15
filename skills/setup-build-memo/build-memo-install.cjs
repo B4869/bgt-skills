@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// notes-install.cjs — puts the notes framework into a project, from the files next to it (the notes-setup skill's
-// folder, built by the source repo's tools/notes-release.cjs). The skill runs it; every choice is asked there.
+// build-memo-install.cjs — puts the build-memo framework into a project, from the files next to it (the setup-build-memo skill's
+// folder, built by the source repo's tools/build-memo-release.cjs). The skill runs it; every choice is asked there.
 //
-//   node notes-install.cjs status [<path>]      what is set up on this machine and in the project; changes nothing
-//   node notes-install.cjs mod                  point Claude Code's user settings at the mod in this folder
-//   node notes-install.cjs install <path> [--loops | --no-loops] [--keep <file>] [--take <file>] [--merge <file>]
+//   node build-memo-install.cjs status [<path>]      what is set up on this machine and in the project; changes nothing
+//   node build-memo-install.cjs mod                  point Claude Code's user settings at the mod in this folder
+//   node build-memo-install.cjs install <path> [--loops | --no-loops] [--keep <file>] [--take <file>] [--merge <file>]
 //                                               install, or update what is there
-//   node notes-install.cjs diff <path> <file>   what was changed in an installed file
-//   node notes-install.cjs uninstall <path>     remove the framework's files; .notes/ stays
+//   node build-memo-install.cjs diff <path> <file>   what was changed in an installed file
+//   node build-memo-install.cjs uninstall <path>     remove the framework's files; .memo/ stays
 //
 // An installed file that was edited (its hash is not the manifest's), or a file of the project's own at that path, is
 // never replaced or removed unasked: install stops with exit code 2 before it changes anything, until each has a
@@ -17,16 +17,19 @@
 const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
 const { createHash } = require('crypto'), { spawnSync } = require('child_process');
 
-const CORE = ['.claude/rules/notes-protocol.md', '.claude/notes-rituals.md', '.claude/notes-wiki.js'];
+const CORE = ['.claude/rules/build-memo-protocol.md', '.claude/build-memo-rituals.md', '.claude/build-memo-wiki.js'];
 const LOOPS = ['.claude/skills/manager/', '.claude/agents/leader.md', '.claude/agents/reviewer.md',
   '.claude/agents/worker.md', '.claude/agents/debugger.md',
   '.claude/templates/GOAL.md', '.claude/templates/backlog.md'];
 // Starting notes: created only when missing, the project's own from then on.
 const SCAFFOLD = ['INDEX.md', 'decisions.md', 'lessons.md'];
-const MANIFEST = '.claude/notes-manifest.json';
-const BASE = '.claude/notes-base.json.gz';   // the released texts as installed: diff and merge need them
+const MANIFEST = '.claude/build-memo-manifest.json';
+const BASE = '.claude/build-memo-base.json.gz';   // the released texts as installed: diff and merge need them
+// The framework under its first name: its notes were in .notes/. Moving such a project is a job of its own.
+const FIRST_MANIFEST = '.claude/notes-manifest.json';
+const hasFirstName = (target) => fs.existsSync(path.join(target, FIRST_MANIFEST));
 const NOTES_GITIGNORE = ['.raw/', '*.stackdump'];
-const FEEDBACK = '.notes/feedback.md';
+const FEEDBACK = '.memo/feedback.md';
 
 const FRAMEWORK = path.join(__dirname, 'framework'), MOD = path.join(__dirname, 'mod');
 const bundled = (rel) => path.join(FRAMEWORK, rel.replace(/^\.claude\//, 'claude/'));
@@ -80,7 +83,7 @@ function projectRepo(target) {
 const hasOwnRepo = (dir) => fs.existsSync(path.join(dir, '.git'));
 
 function tracked(target, files) {
-  const r = git(target, 'ls-files', '--', ...files, MANIFEST, '.notes');
+  const r = git(target, 'ls-files', '--', ...files, MANIFEST, '.memo');
   return r.ok && r.out ? r.out.split('\n') : [];
 }
 
@@ -129,11 +132,11 @@ function removeFile(target, rel) {
 function merge(target, rel) {
   const base = readBase(target)[rel];
   if (base === undefined) throw new Stop(`--merge ${rel}: the text it was installed with is not kept here; use --keep or --take`);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-merge-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'build-memo-merge-'));
   try {
-    const [a, b, c] = [['yours', read(path.join(target, rel))], ['installed', base], [`notes-${VERSION}`, read(bundled(rel))]]
+    const [a, b, c] = [['yours', read(path.join(target, rel))], ['installed', base], [`build-memo-${VERSION}`, read(bundled(rel))]]
       .map(([name, text]) => { const f = path.join(tmp, name); fs.writeFileSync(f, lf(text)); return f; });
-    const r = spawnSync('git', ['merge-file', '-p', '-L', 'yours', '-L', 'installed', '-L', `notes ${VERSION}`, a, b, c], { encoding: 'utf8' });
+    const r = spawnSync('git', ['merge-file', '-p', '-L', 'yours', '-L', 'installed', '-L', `build-memo ${VERSION}`, a, b, c], { encoding: 'utf8' });
     if (r.status === null || r.status > 127) throw new Stop(`--merge ${rel}: git merge-file failed: ${r.stderr}`);
     write(path.join(target, rel), r.stdout);
     return r.status;
@@ -143,13 +146,13 @@ function merge(target, rel) {
 // The lines git ignores in this clone only: .git/info/exclude is never committed, so the team sees nothing.
 function excludeBlock(target, entries) {
   const repo = projectRepo(target);
-  if (!repo) return 'no project repo: nothing to hide (after a later `git init`, run /notes-setup again)';
+  if (!repo) return 'no project repo: nothing to hide (after a later `git init`, run /setup-build-memo again)';
   const at = `/${repo.prefix}`;
-  const open = `# >>> notes framework ${at} (written by /notes-setup)`, close = `# <<< notes framework ${at}`;
+  const open = `# >>> build-memo framework ${at} (written by /setup-build-memo)`, close = `# <<< build-memo framework ${at}`;
   const f = path.resolve(target, git(target, 'rev-parse', '--git-path', 'info/exclude').out);
   const lines = lf(read(f) || '').split('\n');
   const i = lines.indexOf(open), j = lines.indexOf(close, i);
-  if (i >= 0 && j < 0) throw new Stop(`${fwd(f)}: the notes framework block has no end line (${close}): fix it by hand`);
+  if (i >= 0 && j < 0) throw new Stop(`${fwd(f)}: the build-memo framework block has no end line (${close}): fix it by hand`);
   if (i >= 0) lines.splice(i, j - i + 1);
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
   write(f, [...lines, open, ...entries.map((e) => at + e), '*.stackdump', close, ''].join('\n'));
@@ -157,17 +160,17 @@ function excludeBlock(target, entries) {
 }
 
 function notesRepo(target) {
-  const notes = path.join(target, '.notes'), ignore = path.join(notes, '.gitignore');
+  const notes = path.join(target, '.memo'), ignore = path.join(notes, '.gitignore');
   const have = lf(read(ignore) || '').split('\n').filter(Boolean);
   const missing = NOTES_GITIGNORE.filter((l) => !have.includes(l));
   if (missing.length) write(ignore, [...have, ...missing, ''].join('\n'));
-  if (hasOwnRepo(notes)) return '.notes/.git: kept';
+  if (hasOwnRepo(notes)) return '.memo/.git: kept';
   const init = git(notes, 'init', '--quiet', '-b', 'main');
-  if (!init.ok) throw new Stop(`git init in .notes failed: ${init.err}`);
+  if (!init.ok) throw new Stop(`git init in .memo failed: ${init.err}`);
   git(notes, 'add', '-A');
-  const c = git(notes, 'commit', '--quiet', '-m', `notes: their own repo, by notes-setup ${VERSION}`);
-  return c.ok ? '.notes/.git: created, first commit made'
-    : `.notes/.git: created, but the FIRST COMMIT FAILED (${(c.err || c.out).split('\n')[0]}): fix it, then commit by hand`;
+  const c = git(notes, 'commit', '--quiet', '-m', `notes: their own repo, by setup-build-memo ${VERSION}`);
+  return c.ok ? '.memo/.git: created, first commit made'
+    : `.memo/.git: created, but the FIRST COMMIT FAILED (${(c.err || c.out).split('\n')[0]}): fix it, then commit by hand`;
 }
 
 // The changelog's entries after `from`, up to this release.
@@ -180,9 +183,13 @@ const feedbackLines = (target) =>
 
 function install(target, { loops, choices }) {
   if (!fs.existsSync(FRAMEWORK)) throw new Stop('no framework/ next to this script: run it from the released skill');
+  if (hasFirstName(target)) {
+    throw new Stop(`the project has the framework under its first name (${FIRST_MANIFEST}, notes in .notes/). Installing would put a second, ` +
+      'empty set of notes next to them. Moving it to the new names is a separate job, decided with the user. Nothing was changed.');
+  }
   const old = installed(target);
   if (old && compare(old.version, VERSION) > 0) {
-    throw new Stop(`the project has ${old.version}, newer than this skill's ${VERSION}: update the skill first (npx skills update notes-setup -g)`);
+    throw new Stop(`the project has ${old.version}, newer than this skill's ${VERSION}: update the skill first (npx skills update setup-build-memo -g)`);
   }
   const withLoops = loops ?? (old ? old.loops : false);
   const entries = [...CORE, ...(withLoops ? LOOPS : [])], files = expand(entries);
@@ -219,15 +226,15 @@ function install(target, { loops, choices }) {
   const texts = Object.fromEntries(files.map((rel) => [rel, lf(read(bundled(rel)))]));
   const feedback = feedbackLines(target);
   write(path.join(target, BASE), zlib.gzipSync(JSON.stringify(texts)));
-  write(path.join(target, MANIFEST), `${JSON.stringify({ package: 'notes', version: VERSION, loops: withLoops, updated: today(),
+  write(path.join(target, MANIFEST), `${JSON.stringify({ package: 'build-memo', version: VERSION, loops: withLoops, updated: today(),
     feedbackSeen: feedback.length, files: Object.fromEntries(files.map((rel) => [rel, hash(texts[rel])])) }, null, 2)}\n`);
   for (const name of SCAFFOLD) {
-    const to = path.join(target, '.notes', name);
+    const to = path.join(target, '.memo', name);
     if (fs.existsSync(to)) continue;
     write(to, lf(fs.readFileSync(path.join(__dirname, 'scaffold', name), 'utf8')));
-    say(`  created .notes/${name}`);
+    say(`  created .memo/${name}`);
   }
-  say(`  ${excludeBlock(target, [...entries, MANIFEST, BASE, '.notes/'])}`);
+  say(`  ${excludeBlock(target, [...entries, MANIFEST, BASE, '.memo/'])}`);
   say(`  ${notesRepo(target)}`);
   if (old) report(old, feedback);
 }
@@ -246,7 +253,7 @@ function diff(target, rel) {
   if (base === undefined && !isInRelease) throw new Stop(`${rel}: no text to compare it with`);
   say(base !== undefined ? `what was changed in ${rel} since it was installed:`
     : `${rel} was not installed with a kept text: below, this release's version (-) against the file there (+)`);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-diff-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'build-memo-diff-'));
   try {
     fs.writeFileSync(path.join(tmp, 'a'), base ?? lf(read(bundled(rel))));
     fs.writeFileSync(path.join(tmp, 'b'), lf(now));
@@ -268,8 +275,8 @@ function uninstall(target) {
   }
   removeFile(target, BASE);
   removeFile(target, MANIFEST);
-  say(`  ${excludeBlock(target, ['.notes/'])}`);
-  say('  .notes/ is kept, with its repo');
+  say(`  ${excludeBlock(target, ['.memo/'])}`);
+  say('  .memo/ is kept, with its repo');
 }
 
 // ── this machine ─────────────────────────────────────────────────────────────
@@ -278,12 +285,12 @@ const settingsFile = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(
 const readSettings = () => (fs.existsSync(settingsFile()) ? readJson(settingsFile()) : {});
 const samePath = (a, b) => path.relative(a, b) === '';
 
-// The notes-loader among the folders Claude Code loads mods from: { dir, version }, version null when nothing is there.
+// The build-memo mod among the folders Claude Code loads mods from: { dir, version }, version null when nothing is there.
 function loaderIn(dirs) {
   for (const dir of dirs) {
     const f = path.join(dir, '.claude-plugin', 'plugin.json');
-    if (fs.existsSync(f)) { const p = readJson(f); if (p.name === 'notes-loader') return { dir, version: p.version }; }
-    else if (samePath(dir, MOD) || /[\\/]notes-(setup|loader)\b/.test(dir)) return { dir, version: null };
+    if (fs.existsSync(f)) { const p = readJson(f); if (p.name === 'build-memo') return { dir, version: p.version }; }
+    else if (samePath(dir, MOD) || /[\\/](setup-)?build-memo\b/.test(dir)) return { dir, version: null };
   }
   return null;
 }
@@ -310,15 +317,16 @@ function setMod() {
 
 function status(target) {
   const id = (cwd) => [git(cwd, 'config', 'user.name').out, git(cwd, 'config', 'user.email').out];
-  const notes = path.join(target, '.notes'), [name, email] = id(hasOwnRepo(notes) ? notes : os.tmpdir());
+  const notes = path.join(target, '.memo'), [name, email] = id(hasOwnRepo(notes) ? notes : os.tmpdir());
   const repo = projectRepo(target), old = installed(target);
   say(`this skill: ${VERSION}`);
   say(`git identity for the notes: ${name && email ? `${name} <${email}>` : 'MISSING: their commits will fail'}`);
-  say(`mod (notes-loader): ${modState()}`);
+  say(`mod (build-memo): ${modState()}`);
   say(`auto memory: ${readSettings().autoMemoryEnabled === false ? 'off' : 'on'}`);
   say(`project: ${fwd(target)}`);
   say(`project repo: ${repo ? `yes${repo.prefix ? ` (this is its subfolder ${repo.prefix})` : ''}` : 'none'}`);
-  if (!old) { say(`framework: not installed${fs.existsSync(notes) ? '; a .notes/ folder is there already' : ''}`); return; }
+  if (hasFirstName(target)) { say('framework: under its first name (notes in .notes/): this skill does not update it, the project has to be moved first'); return; }
+  if (!old) { say(`framework: not installed${fs.existsSync(notes) ? '; a .memo/ folder is there already' : ''}`); return; }
   say(`framework: ${old.version}${old.loops ? ' + loops' : ''}${compare(old.version, VERSION) < 0 ? ` → ${VERSION} available` : ''}`);
   const edited = plan(target, expand([...CORE, ...(old.loops ? LOOPS : [])]), old).filter((s) => s.act === 'edited');
   if (edited.length) say(`edited since the install:\n${edited.map((s) => `  ${s.rel}`).join('\n')}`);
@@ -342,14 +350,14 @@ function main([cmd, ...args]) {
   else if (cmd === 'install' && rest[0]) install(resolveTarget(rest[0]), { loops, choices });
   else if (cmd === 'diff' && rest[1]) diff(resolveTarget(rest[0]), fwd(rest[1]));
   else if (cmd === 'uninstall' && rest[0]) uninstall(resolveTarget(rest[0]));
-  else throw new Stop('usage: notes-install.cjs status [<path>] | mod | install <path> [--loops|--no-loops] [--keep|--take|--merge <file>]… | diff <path> <file> | uninstall <path>');
+  else throw new Stop('usage: build-memo-install.cjs status [<path>] | mod | install <path> [--loops|--no-loops] [--keep|--take|--merge <file>]… | diff <path> <file> | uninstall <path>');
 }
 
 module.exports = { CORE, LOOPS };
 if (require.main === module) {
   try { main(process.argv.slice(2)); } catch (e) {
     if (!(e instanceof Stop)) throw e;
-    console.error(`notes-install: ${e.message}`);
+    console.error(`build-memo-install: ${e.message}`);
     process.exitCode = e.code;
   }
 }

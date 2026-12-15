@@ -1,6 +1,6 @@
 # Backlog — <goal name>
 The Leader's file, one writer (D-120A), in NOW.md's shape: a fresh Leader resumes from it and GOAL alone. The analysis
-Leader writes it in PLAN; the implement Leader runs it. Copy to `.notes/loop/backlog.md`.
+Leader writes it in PLAN; the implement Leader runs it. Copy to `.memo/loop/backlog.md`.
 Status: <analysis · implement · rework> · Leader <model · effort> · branch goal/<name>
 
 ## Approach  (the analysis: how, risks, spikes; a fresh Leader does not redo it)

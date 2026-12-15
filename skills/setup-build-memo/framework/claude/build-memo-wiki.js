@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// notes-wiki.js: the notes' knowledge pages and decision log, by script (D-140A, D-141A). Run from the project root
-// (or below it); it finds .notes/ upward. Reads only, writes nothing.
-//   node .claude/notes-wiki.js lint              pages over 8,000 chars, the catalog vs the pages, line pointers into
+// build-memo-wiki.js: the notes' knowledge pages and decision log, by script (D-140A, D-141A). Run from the project root
+// (or below it); it finds .memo/ upward. Reads only, writes nothing.
+//   node .claude/build-memo-wiki.js lint              pages over 8,000 chars, the catalog vs the pages, line pointers into
 //                                                 an overwritten file, D/L header shape; silent when clean (exit 1 if not)
-//   node .claude/notes-wiki.js in-force [word]   decisions in force (status not "superseded …"), one line each,
+//   node .claude/build-memo-wiki.js in-force [word]   decisions in force (status not "superseded …"), one line each,
 //                                                 those whose entry holds the word (case ignored)
-//   node .claude/notes-wiki.js show <D-NNNX|L-NNNX>   one entry whole
+//   node .claude/build-memo-wiki.js show <D-NNNX|L-NNNX>   one entry whole
 'use strict';
 const fs = require('fs'), path = require('path');
 
@@ -21,8 +21,8 @@ const ID_LIKE = /^#{1,6}\s+[A-Za-z]+-?\d+/;   // a heading whose first word is i
 
 function findNotes() {
   for (let d = process.cwd(); ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, '.notes'))) return path.join(d, '.notes');
-    if (path.dirname(d) === d) { console.error('notes-wiki: no .notes/ here or above'); process.exit(2); }
+    if (fs.existsSync(path.join(d, '.memo'))) return path.join(d, '.memo');
+    if (path.dirname(d) === d) { console.error('build-memo-wiki: no .memo/ here or above'); process.exit(2); }
   }
 }
 const NOTES = findNotes();
@@ -115,9 +115,9 @@ if (cmd === 'lint') {
   console.log(`(${n} in force${word ? ` holding "${arg}"` : ''}; one whole: show <id>)`);
 } else if (cmd === 'show' && /^[DL]-\d{3}[A-Z]$/.test(arg || '')) {
   const e = entries(arg[0] === 'D' ? 'decisions.md' : 'lessons.md', arg[0]).find((x) => x.head.startsWith(`## ${arg} `));
-  if (!e) { console.error(`notes-wiki: ${arg} not found`); process.exit(1); }
+  if (!e) { console.error(`build-memo-wiki: ${arg} not found`); process.exit(1); }
   console.log(e.body.join('\n').trimEnd());
 } else {
-  console.error('usage: node .claude/notes-wiki.js lint | in-force [word] | show <D-NNNX|L-NNNX>');
+  console.error('usage: node .claude/build-memo-wiki.js lint | in-force [word] | show <D-NNNX|L-NNNX>');
   process.exit(2);
 }

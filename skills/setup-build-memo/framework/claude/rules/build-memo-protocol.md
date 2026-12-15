@@ -1,34 +1,34 @@
-# Notes protocol (v0.7.0 — under test)
+# build-memo protocol (v0.7.0 — under test)
 
-`.notes/` is the source of truth for state and project knowledge. While work is open, the chat is compacted whenever
+`.memo/` is the source of truth for state and project knowledge. While work is open, the chat is compacted whenever
 it fills, even mid-step, and the summary does not say what it dropped; at close-out, /clear drops all of it. So
-whatever a later step needs goes into `.notes/` or git (when: § When to write).
-One active session per repo writes `.notes/` (no lock: last write wins); any side session only reads.
+whatever a later step needs goes into `.memo/` or git (when: § When to write).
+One active session per repo writes `.memo/` (no lock: last write wins); any side session only reads.
 Notes are in English, as it costs fewer tokens each time they load; a user quote keeps the user's own words.
 
 ## Files
-- `.notes/INDEX.md` — the dashboard: where the work stands and where the notes are. It rides every request, so a line
+- `.memo/INDEX.md` — the dashboard: where the work stands and where the notes are. It rides every request, so a line
   is a gist and a pointer, and leaves when its item ends. What waits on the user outside NOW.md (a ⏳ review, parked
   work) has a line under Waiting for the user, so it outlives the chat and the work that raised it. The user's
   standing instructions, if any, open it (`## Standing instructions`).
-- `.notes/NOW.md` — save-game of the ONE active work: a ticket, or a topic with no id (a discussion, a PLAN, post-run
+- `.memo/NOW.md` — save-game of the ONE active work: a ticket, or a topic with no id (a discussion, a PLAN, post-run
   talk, a ⏳ review; its title is the topic, with no T-xx in it, or the status row shows that id). Holds what the next
   step needs.
-- `.notes/now/{todo,log,ref}.md` — NOW.md's attachments (§ now/), created on first need.
-- `.notes/decisions.md` — D-NNNX ids (NNN 001–999, X A–Z; after D-999A comes D-001B), append-only.
-- `.notes/lessons.md` — L-NNNX ids (NNN 001–999, X A–Z; after L-999A comes L-001B), Symptom / Cause / Rule, append-only.
+- `.memo/now/{todo,log,ref}.md` — NOW.md's attachments (§ now/), created on first need.
+- `.memo/decisions.md` — D-NNNX ids (NNN 001–999, X A–Z; after D-999A comes D-001B), append-only.
+- `.memo/lessons.md` — L-NNNX ids (NNN 001–999, X A–Z; after L-999A comes L-001B), Symptom / Cause / Rule, append-only.
   Of a D/L entry only its header's status changes (superseded by …, ✔ reviewed); ⏳ goes LAST there
   (`## L-005A · … · tags: a, b ⏳`), never after the id.
-- `.notes/knowledge/*.md` — topic pages of sourced facts, overwritten to stay correct; their catalog index.md first.
+- `.memo/knowledge/*.md` — topic pages of sourced facts, overwritten to stay correct; their catalog index.md first.
   Cite an overwritten file by § heading, never by line number.
-- `.notes/.raw/prompts.jsonl` — raw prompt log written by the notes-loader (gitignored; originals of ✎ quotes).
+- `.memo/.raw/prompts.jsonl` — raw prompt log written by the build-memo mod (gitignored; originals of ✎ quotes).
 - An append-only file (now/log.md, decisions.md, lessons.md, feedback.md, archive/history.md) ends with the line `<!-- end -->`:
   append by Edit: old_string a line break + that line (an entry may quote the line), new_string a line break + the
   item + that old_string; to create the file, old_string empty (it fails if the file exists: a Write would overwrite
   it unread). No Read needed; a Bash write can be denied.
 
 INDEX.md and NOW.md (and GOAL.md, if present) arrive whole in your instructions at session start, /clear and
-compaction, added by the notes-loader; read the rest of `.notes/` when a step needs it (grep with path `.notes`, which a
+compaction, added by the build-memo mod; read the rest of `.memo/` when a step needs it (grep with path `.memo`, which a
 root search skips, and a limit; bounded reads). If they are on disk but not in your instructions, the loader is off:
 read them yourself and tell the user before going on, as after a reset they would not come back on their own.
 
@@ -49,7 +49,7 @@ committed text, byte-exact: retyping loses details.
 - now/ref.md — needed only in some situations, by topic, overwritten to stay correct · read when the current step
   matches a topic
 now/ holds these three files only. A script that will be rerun lives where whoever reruns it looks: the project's
-work in the project's tree, as code; a tool for the notes or your process in `.notes/tools/`. Nothing runs from
+work in the project's tree, as code; a tool for the notes or your process in `.memo/tools/`. Nothing runs from
 archive/: a frozen copy goes stale.
 
 ## When to write — by cost of recovery
@@ -75,7 +75,7 @@ When the loader reports a note over its budget, do the action it names, when it 
 target: these notes ride every request. Move whole items down a tier by script, with a one-line gist where the next
 step needs one; never rewrite them shorter, which loses details a later step needs.
 Friction with these rules (one that did not fit, a workaround you had to invent, the user's complaint about them) →
-one line in `.notes/feedback.md`: date · what · evidence; where CLAUDE.md names another place, there. It is how the
+one line in `.memo/feedback.md`: date · what · evidence; where CLAUDE.md names another place, there. It is how the
 rules get fixed; the user decides whether it is sent on.
 A missing notes file never delays a write: the write that needs it creates it (shapes: § Files; the installer makes
 INDEX.md, decisions.md and lessons.md), as an item that waits can be lost to a compaction.
@@ -88,9 +88,9 @@ A no-id topic's NOW.md gets INDEX's Now line too, as a ticket's does.
 - User words that read two ways (a typo, a bare "2", "that one"): act on a reading only when one is clearly likely;
   state it in the reply's first sentence and record the quote, "read as: …" and why (🔴), so a wrong reading is caught
   at once. If two readings lead to different actions, record the words as typed and ask first.
-- Quote the prompt in your context: it is the original. Read `.notes/.raw/prompts.jsonl` only after a reset or when
+- Quote the prompt in your context: it is the original. Read `.memo/.raw/prompts.jsonl` only after a reset or when
   the exact bytes are in doubt: take the exact match first, else the latest similar entry of the same session.
-- The notes-loader erases a prompt a rewind withdrew (a `"withdrawn":1` stub keeps its line) and says so in your
+- The build-memo mod erases a prompt a rewind withdrew (a `"withdrawn":1` stub keeps its line) and says so in your
   context: notes written from it are void: fix them, and do not record the new answer twice. A prompt not in your
   conversation and not erased was dropped by a compaction or /clear: it stands.
 
@@ -126,23 +126,23 @@ The user reads your replies, not the notes: write for someone who has not seen t
   reverting or discarding it (it may hold a change the user asked for). On another branch than it names, the user has
   switched: ask before going on. A subagent's injected notes can be stale (the main session's last-received copy), so
   it Reads NOW.md from disk first.
-- New error → grep `.notes/lessons.md` before debugging.
+- New error → grep `.memo/lessons.md` before debugging.
 - Step change: read now/todo.md; move the new step's details into Plan / Current state.
 - A checkpoint (the end of a Plan step) is done when Plan is ticked, settled items are in now/, the code is committed,
   `Current state` is set for the next step and names the branch and that commit, and the notes are committed
   (§ Commits).
 - Close-out (a ticket or no-id topic done), parking or resuming work, and new work while NOW.md holds other work: Read
-  `.claude/notes-rituals.md` before it starts (a 🔴 write comes first); its rules apply only then, so they stay
+  `.claude/build-memo-rituals.md` before it starts (a 🔴 write comes first); its rules apply only then, so they stay
   out of every request. A close-out is done when what later work will reuse is promoted, NOW.md (+ now/) is in
   archive/, its INDEX line is in archive/history.md and Spotted is queued, and the notes are committed.
 
 ## Commits — standing permission
-Commit at every checkpoint and close-out: the code in the project's repo, then the notes in their own (`git -C .notes`,
+Commit at every checkpoint and close-out: the code in the project's repo, then the notes in their own (`git -C .memo`,
 kept out of the project's history), the message naming the code commit's sha so both restore to the same point. Never
 push. No project repo → ask the user once whether to `git init` (never init unasked); until then a checkpoint is
 notes only.
 
 # Compact instructions
-The notes in `.notes/` are the source of truth and outlive the compaction, so anything already in them can be dropped.
+The notes in `.memo/` are the source of truth and outlive the compaction, so anything already in them can be dropped.
 Keep verbatim what lives only in the chat: any user decision, answer or test result from recent turns that is not yet
-in `.notes/` (NOW.md, now/log.md), plus the current step and unsaved findings.
+in `.memo/` (NOW.md, now/log.md), plus the current step and unsaved findings.
