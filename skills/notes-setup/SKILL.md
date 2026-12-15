@@ -47,8 +47,8 @@ and ask what you need to know. Argument `uninstall` → § Uninstall. A framewor
    `.notes/INDEX.md`, with the phases in order, then commit it (`git -C .notes commit`):
    `- Loop phases: implement → review → playtest (by .claude/agents/playtest.md) → acceptance`
 7. **Report**: what was set up, what was skipped and what that costs, and these two:
-   - Restart Claude Code in this repo: the rules and the mod load only at a start. A row `⏵⏵ … (healthy)` under the
-     status line after the first prompt shows that it works.
+   - Restart Claude Code in this repo: the rules and the mod load only at a start. A yellow row `⏵⏵ …` under the
+     status line after the first prompt shows that it works; red `⏵⏵ NOT LOADED · …` says what is wrong.
    - The notes are on this machine only. For a backup or a second machine, they make an empty **private** repo and run
      `git -C .notes remote add origin <url>` and `git -C .notes push -u origin main`. You never push the notes.
 

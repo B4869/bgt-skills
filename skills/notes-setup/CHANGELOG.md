@@ -16,4 +16,5 @@ The first release as a skill, and the first with a version number.
 - New: friction with the rules is noted in `.notes/feedback.md` and shown at the next update · a repo names its loop
   phases once, in INDEX's standing instructions (`Loop phases: …`) · the notes-loader says when a repo's framework is
   older than the loader · an update never overwrites an edited file unasked · the framework's files stay out of the
-  project's repo (`.git/info/exclude`).
+  project's repo (`.git/info/exclude`) · the row under the status line shows the work, its step and what waits for you
+  (`⏵⏵ T-37 · step 2/4 (⏳ 3 waiting for you)`), and follows the notes as they change.

@@ -6,7 +6,7 @@ The engine builds that block at startup, after `/clear` and after compaction, an
 file again when its text changed. Replaces the SessionStart notes hook, whose output was cut to a 2 KB
 preview past ~10 KB (P-28 in `.notes/INDEX.md`). The files are sent whole, with no size limit of their own.
 
-- Hooks (`hooks/register.tsx`): `prompt.context` adds the notes; `tool.call` adds the context line; `ui.render` on
+- Hooks (`hooks/register.tsx`): `prompt.context` adds the notes; `tool.call` adds the context line and, with `turn.complete`, refreshes the row; `ui.render` on
   `StatusLine` draws the row; `prompt.submit` keeps the raw prompt log (below).
 - Raw prompt log (D-144A…D-147A; logic in `hooks/rawlog.ts`): each prompt the user typed (no commands, meta rows,
   task notifications or subagent hand-backs) is appended to `.notes/.raw/prompts.jsonl` as
@@ -21,10 +21,14 @@ preview past ~10 KB (P-28 in `.notes/INDEX.md`). The files are sent whole, with 
   installed (`.claude/notes-manifest.json`, written by the notes-setup skill) or in its source repo
   (`.claude/rules/notes-protocol.md`); otherwise nothing is added and the row says NOT LOADED (not installed).
 - Status row, drawn UNDER the status line command's rows (model, limits, ctx) — the "it works" signal: no row
-  after the first prompt = the mod is off or broken. `⏵⏵ <summary>` colored, the parenthesis dim (gray):
-  - `⏵⏵ T-15 · NOW 3.2KB (healthy)`, yellow (+ `GOAL`, + `⚠ INDEX 5,412/5,000 chars` over a budget's target;
-    `no ticket · no NOW.md` without one)
-  - `⏵⏵ NOT LOADED · <why> (unhealthy)`, red: the notes were not added; fix the mod before working on.
+  after the first prompt = the mod is off or broken. Its parts come from the notes' own text (`hooks/row.ts`), so the
+  agent writes nothing for it, and the model never sees it:
+  - `⏵⏵ T-15 · step 2/4 (⏳ 3 waiting for you)`, yellow, the waiting part dim (gray): NOW.md's title id (`no ticket` without one) · the Plan item
+    marked `← CURRENT`, of all · INDEX's lines under Waiting for the user. A part with nothing to show is left out.
+  - in a loop's run (NOW.md's `Status: goal <name> · …`): `⏵⏵ ledger-cli · 7/12 tickets (…)`, from loop/backlog.md
+  - with it, only when the user has to know: `⚠ NOW 13,412/13,000 chars` (past a ceiling), `⚠ framework …`
+  - `⏵⏵ NOT LOADED · <why>`, red: the notes were not added; fix the mod before working on.
+  It is drawn anew at a context build, after an Edit / Write under `.notes/` and at the end of every turn.
 - The summary lives in `$.state` (`types/index.d.ts`); the engine's pinned notice (`$.ui.status`, drawn above the
   command's rows as `⚠ notes-loader: …`) is not used.
 

@@ -14,6 +14,7 @@ import {
   standingLine,
   withdrawnPrompts,
 } from './rawlog'
+import { DIM_PART, goalName, rowText } from './row'
 import { VERSION } from './version'
 
 // notes-loader (T-15): adds the project's notes to the instruction files behind the claudeMd
@@ -166,8 +167,6 @@ async function logPrompt($: EngineInterface, raw: string, text: string): Promise
 /** 12345 → `12,345`. */
 const fmt = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
-const kb = (text: string): string => `${(new TextEncoder().encode(text).length / 1000).toFixed(1)}KB`
-
 /** D-085A: nothing up to the target; over it, the file, its size vs target / ceiling, the action and when. */
 const budgetLine = (note: Note): string | null => {
   const { budget, content } = note
@@ -218,21 +217,59 @@ const line = atom({ plugin: 'notes-loader', key: 'line' } as const, null)
 /** Whether notes were added at the last context build, and the compaction cycle's context line (D-094A). */
 const cycle = atom({ plugin: 'notes-loader', key: 'cycle' } as const, { isLoaded: false, isSent: false } as ContextCycle)
 
-/** `T-15 · NOW 3.2KB`, plus `GOAL` when one was added, a warning per note over its budget's target and one for an old framework. */
-const summary = (notes: readonly Note[], old: string | null): string => {
-  const now = notes.find(n => n.file === 'NOW.md')
-  const ticket = now?.content.split('\n', 1)[0]?.match(/\bT-\d+\b/)?.[0]
-  const parts = [
-    ticket ?? 'no ticket',
-    now === undefined ? 'no NOW.md' : `NOW ${kb(now.content)}`,
-    ...(notes.some(n => n.file === 'GOAL.md') ? ['GOAL'] : []),
-    ...notes
-      .filter(n => n.budget !== undefined && n.content.length > n.budget.target)
-      .map(n => `⚠ ${n.label} ${fmt(n.content.length)}/${fmt(n.budget?.target ?? 0)} chars`),
-    ...(old === null ? [] : [`⚠ framework ${old} < ${VERSION}: /notes-setup`]),
-  ]
-  return parts.join(' · ')
+/** The notes that exist, in NOTES' order. */
+async function readNotes($: EngineInterface, dir: string, sep: string): Promise<Note[]> {
+  const notes: Note[] = []
+  for (const note of NOTES) {
+    const path = `${dir}${sep}${note.file}`
+    if (await $.fs.exists(path)) notes.push({ ...note, path, content: await $.fs.read(path) })
+  }
+  return notes
 }
+
+/** The version a repo's manifest names when it is older than this mod's, else null. */
+async function oldFramework($: EngineInterface, dir: string, sep: string): Promise<string | null> {
+  const manifest = `${dir.slice(0, -'.notes'.length)}.claude${sep}notes-manifest.json`
+  return (await $.fs.exists(manifest)) ? behind(await $.fs.read(manifest).catch(() => '')) : null
+}
+
+/**
+ * The row's text: `T-15 · step 2/4 (⏳ 3 waiting for you)` (row.ts), plus a warning only where the user
+ * has to know: a note past its ceiling (up to it the agent's own budget line is enough), an old framework.
+ */
+async function summary($: EngineInterface, dir: string, sep: string, notes: readonly Note[], old: string | null): Promise<string> {
+  const text = (file: string): string => notes.find(n => n.file === file)?.content ?? ''
+  const now = text('NOW.md')
+  const backlog = `${dir}${sep}loop${sep}backlog.md`
+  const hasBacklog = goalName(now) !== null && (await $.fs.exists(backlog))
+  return [
+    rowText(now, text('INDEX.md'), hasBacklog ? await $.fs.read(backlog).catch(() => '') : ''),
+    ...notes
+      .filter(n => n.budget !== undefined && n.content.length > n.budget.ceiling)
+      .map(n => `⚠ ${n.label} ${fmt(n.content.length)}/${fmt(n.budget?.ceiling ?? 0)} chars`),
+    ...(old === null ? [] : [`⚠ framework ${old} < ${VERSION}: /notes-setup`]),
+  ].join(' · ')
+}
+
+/**
+ * Draws the row again from the notes on disk, between context builds. Only a row that says the notes
+ * were added is touched: NOT LOADED stands until a context build adds them. A failure leaves the row as it is.
+ */
+async function refresh($: EngineInterface): Promise<void> {
+  try {
+    const shown = await read($, line)
+    if (shown === null || !shown.isLoaded) return
+    const found = await notesDir($)
+    if (found === null) return
+    const { dir, sep } = found
+    const text = await summary($, dir, sep, await readNotes($, dir, sep), await oldFramework($, dir, sep))
+    if (text !== shown.text) await update($, line, () => loaded(text))
+  } catch (error) {
+    $.ui.log(`notes-loader: the row was not refreshed: ${errorText(error)}`)
+  }
+}
+
+const isNotesPath = (path: string): boolean => /(^|[\\/])\.notes[\\/]/.test(path)
 
 const loaded = (text: string): NotesLine => ({ text, isLoaded: true })
 const failed = (why: string): NotesLine => ({ text: `NOT LOADED · ${why}`.slice(0, 200), isLoaded: false })
@@ -265,11 +302,7 @@ export const register: Register = on => {
       return result
     }
 
-    const notes: Note[] = []
-    for (const note of NOTES) {
-      const path = `${dir}${sep}${note.file}`
-      if (await $.fs.exists(path)) notes.push({ ...note, path, content: await $.fs.read(path) })
-    }
+    const notes = await readNotes($, dir, sep)
     if (notes.length === 0) {
       await update($, line, () => failed('.notes/ holds no GOAL.md, INDEX.md or NOW.md'))
       return result
@@ -290,10 +323,10 @@ export const register: Register = on => {
     if (over.length > 0) {
       added.push({ path: `${dir}${sep}${BUDGET_FILE}`, kind: 'project', content: `${over.join('\n')}\n` })
     }
-    const manifest = marks[0] ?? ''
-    const old = (await $.fs.exists(manifest)) ? behind(await $.fs.read(manifest).catch(() => '')) : null
+    const old = await oldFramework($, dir, sep)
     if (old !== null) added.push({ path: `${dir}${sep}${VERSION_FILE}`, kind: 'project', content: behindLine(old) })
-    await update($, line, () => loaded(summary(notes, old)))
+    const text = await summary($, dir, sep, notes, old)
+    await update($, line, () => loaded(text))
     await update($, cycle, () => ({ isLoaded: true, isSent: false }))
     return { ...result, instructionFiles: [...below, ...added] }
   }).catch(async ($, e, next) => {
@@ -306,6 +339,7 @@ export const register: Register = on => {
   // figures are the main loop's. Nothing here may fail the call: any error leaves the result as is.
   on('tool.call', { tool: QUIET_TOOLS }, async ($, e, next) => {
     const result = await next(e)
+    if ((e.tool === 'Edit' || e.tool === 'Write') && isNotesPath(e.file_path)) await refresh($)
     try {
       if (e.agentId !== undefined || result.deny !== undefined) return result
       const state = await read($, cycle)
@@ -350,10 +384,17 @@ export const register: Register = on => {
     return next(context.length > 0 ? { ...e, context: [...(e.context ?? []), ...context] } : e)
   }).catch(($, e, next) => next(e)) // fail open: the prompt goes in whatever this hook did
 
-  // The row goes UNDER the status line command's rows (model, limits, ctx): `⏵⏵ T-15 · NOW 3.2KB
-  // (healthy)`, the summary yellow and the parenthesis dim like the command's rows; red and
-  // `(unhealthy)` when the notes were not added. No row after the first prompt = the
-  // mod is off or broken.
+  // The row follows the notes: after an Edit or Write under .notes/ (above) and at the end of every
+  // turn, a subagent's too, which also catches what a shell command wrote. The model never sees it.
+  on('turn.complete', async ($, e, next) => {
+    const result = await next(e)
+    await refresh($)
+    return result
+  })
+
+  // The row goes UNDER the status line command's rows (model, limits, ctx): `⏵⏵ T-15 · step 2/4
+  // (⏳ 3 waiting for you)`, yellow with the waiting part dim (gray, as the command's rows); red `⏵⏵ NOT LOADED · <why>` when the notes were not added. No row
+  // after the first prompt = the mod is off or broken.
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     const notes = await read($, line)
     if (notes === null || e.props.maxRows < 1) return next(e)
@@ -363,8 +404,9 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {await next(e)}
         <Text>
-          <Text color={notes.isLoaded ? 'warning' : 'error'}>⏵⏵ {notes.text}</Text>
-          <Text dimColor>{notes.isLoaded ? ' (healthy)' : ' (unhealthy)'}</Text>
+          {`⏵⏵ ${notes.text}`.split(DIM_PART).map(part =>
+            DIM_PART.test(part) ? <Text dimColor>{part}</Text> : <Text color={notes.isLoaded ? 'warning' : 'error'}>{part}</Text>,
+          )}
         </Text>
       </Box>
     )
