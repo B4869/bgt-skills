@@ -1,0 +1,6 @@
+{
+  "name": "notes-loader",
+  "version": "0.7.0",
+  "description": "Adds the project's .notes/ (GOAL, INDEX, NOW) to the instruction files at every context build: startup, /clear, compaction, resume; flags a note over its budget and tells the agent when the context nears compaction.",
+  "types": "./types/index.d.ts"
+}

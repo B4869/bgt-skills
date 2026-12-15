@@ -1,0 +1,57 @@
+# notes-loader (Claude Code mod)
+
+Adds the project's notes — `.notes/GOAL.md` (if present), `.notes/INDEX.md`, `.notes/NOW.md` — to the
+instruction files behind the `claudeMd` context block, the same channel as CLAUDE.md and its `@imports`.
+The engine builds that block at startup, after `/clear` and after compaction, and a resumed session sends a
+file again when its text changed. Replaces the SessionStart notes hook, whose output was cut to a 2 KB
+preview past ~10 KB (P-28 in `.notes/INDEX.md`). The files are sent whole, with no size limit of their own.
+
+- Hooks (`hooks/register.tsx`): `prompt.context` adds the notes; `tool.call` adds the context line; `ui.render` on
+  `StatusLine` draws the row; `prompt.submit` keeps the raw prompt log (below).
+- Raw prompt log (D-144A…D-147A; logic in `hooks/rawlog.ts`): each prompt the user typed (no commands, meta rows,
+  task notifications or subagent hand-backs) is appended to `.notes/.raw/prompts.jsonl` as
+  `{"withdrawn":0,"ts","session_id","prompt_id","prompt"}`. At the same prompt it walks the session's transcript
+  from the live conversation's newest row: a logged prompt of this session off that chain, whose own chain meets it
+  (a fork), was withdrawn by a rewind → its line becomes `{"withdrawn":1,"ts","prompt_id"}` and the prompt's context
+  says so. A cycle or a broken link proves nothing: the entry stays. The context also carries INDEX's
+  `## Standing instructions` (cap 600 chars). Any failure is logged and the prompt goes on (fail open).
+  Tests: `node tools/rawlog-test/test.mjs` (fixtures), `node tools/rawlog-test/replay.mjs [--erase]` (over this
+  machine's transcripts; `--erase` cleans a log written before the mod).
+  Root = the session's project root; no `.notes/` → nothing. A `.notes/` counts only where the notes framework is
+  installed (`.claude/notes-manifest.json`, written by the notes-setup skill) or in its source repo
+  (`.claude/rules/notes-protocol.md`); otherwise nothing is added and the row says NOT LOADED (not installed).
+- Status row, drawn UNDER the status line command's rows (model, limits, ctx) — the "it works" signal: no row
+  after the first prompt = the mod is off or broken. `⏵⏵ <summary>` colored, the parenthesis dim (gray):
+  - `⏵⏵ T-15 · NOW 3.2KB (healthy)`, yellow (+ `GOAL`, + `⚠ INDEX 5,412/5,000 chars` over a budget's target;
+    `no ticket · no NOW.md` without one)
+  - `⏵⏵ NOT LOADED · <why> (unhealthy)`, red: the notes were not added; fix the mod before working on.
+- The summary lives in `$.state` (`types/index.d.ts`); the engine's pinned notice (`$.ui.status`, drawn above the
+  command's rows as `⚠ notes-loader: …`) is not used.
+
+- Budgets (D-064A, D-085A, D-123A, D-124A: the ceiling = the target + 30 %), in chars as the engine counts them (JS
+  string length): GOAL.md 6,000 target / 7,800 ceiling, INDEX 5,000 / 6,500, NOW.md 10,000 / 13,000. Over a target, one more instruction
+  file after the notes, `.notes/(notes-loader) over budget` (no such file on disk), holds one line per note: its size
+  vs target / ceiling, the action, and when (the next checkpoint or close-out; past the ceiling, before the next
+  step). The notes' own text stays verbatim.
+- Framework version (T-36): one mod serves every repo of the machine, so when a repo's manifest names an older
+  version than the mod's (`hooks/version.ts`; a commit sha from before 0.7.0 counts as older), one more instruction
+  file, `.notes/(notes-loader) framework version`, has the agent tell the user to run `/notes-setup` there, and the
+  row shows `⚠ framework 0.6.0 < 0.7.0: /notes-setup`. The notes load as ever.
+- Context line (D-094A): once per compaction cycle (a context build re-arms it), when the main loop's context passes
+  70 % of the compaction window (`autoCompactWindow`, else the model's window), the next Read / Edit / Write / Grep /
+  Glob result carries a line telling the agent to write what the next step needs into NOW.md now. In-process: one
+  free `$.session.usage()` per such call; the window is computed locally once per cycle, only past 70,000 tokens. Only
+  those tools are matched, as a `tool.call` hook turns off the move to the background for the tools it matches.
+  Subagents' calls are skipped (the figures are the main loop's).
+
+## Install
+The notes-setup skill does it (`tools/notes-setup/`): its folder holds the mod and it writes the line below.
+`~/.claude/settings.json` → `"env": { "CLAUDE_CODE_PLUGIN_DIRS": "<absolute path of this folder>" }`
+(user settings only; a project's settings are not read for it; several folders: split by `;` on Windows, `:` elsewhere). Restart Claude Code. The folder is watched:
+saving a file reloads the mod at the end of the turn.
+
+## Check
+```
+claude plugin validate tools/notes-loader
+claude plugin test tools/notes-loader
+```
