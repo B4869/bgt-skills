@@ -1,4 +1,4 @@
-# build-memo rituals for one moment: close-out, parking, new work (v0.7.0)
+# build-memo rituals for one moment: close-out, parking, new work (v0.7.1)
 Read when a close-out starts, when work is parked or resumed, or when new work starts while NOW.md holds other work
 (build-memo-protocol.md § Rituals). The protocol still applies; these rules add to it only at those moments.
 

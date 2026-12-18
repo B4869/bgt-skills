@@ -1,4 +1,4 @@
-# build-memo protocol (v0.7.0 — under test)
+# build-memo protocol (v0.7.1 — under test)
 
 `.build-memo/` is the source of truth for state and project knowledge. While work is open, the chat is compacted whenever
 it fills, even mid-step, and the summary does not say what it dropped; at close-out, /clear drops all of it. So

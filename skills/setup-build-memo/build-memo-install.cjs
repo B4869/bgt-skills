@@ -7,6 +7,10 @@
 //   node build-memo-install.cjs install <path> [--loops | --no-loops] [--keep <file>] [--take <file>] [--merge <file>]
 //                                               install, or update what is there
 //   node build-memo-install.cjs diff <path> <file>   what was changed in an installed file
+//   node build-memo-install.cjs originals <path> <file or folder>…
+//                                               copy the project's documents, as they are, to .build-memo/originals/ and commit them there
+//   node build-memo-install.cjs check-originals <path> [<file>…]
+//                                               each line of the originals that is not in the notes, nor in the files named; exit 1 if any
 //   node build-memo-install.cjs uninstall <path>     remove the framework's files; .build-memo/ stays
 //
 // An installed file that was edited (its hash is not the manifest's), or a file of the project's own at that path, is
@@ -27,6 +31,7 @@ const MANIFEST = '.claude/build-memo-manifest.json';
 const BASE = '.claude/build-memo-base.json.gz';   // the released texts as installed: diff and merge need them
 const NOTES_GITIGNORE = ['.raw/', '*.stackdump'];
 const FEEDBACK = '.build-memo/feedback.md';
+const ORIGINALS = 'originals';   // in .build-memo/, only while the project's documents are sorted into the notes
 
 const FRAMEWORK = path.join(__dirname, 'framework'), MOD = path.join(__dirname, 'mod');
 const bundled = (rel) => path.join(FRAMEWORK, rel.replace(/^\.claude\//, 'claude/'));
@@ -156,14 +161,35 @@ function excludeBlock(target, entries) {
   return `.git/info/exclude: ${entries.length + 1} lines (this clone only)`;
 }
 
+// The notes are scripts' and the Edit tool's text: git must not change their line endings (Git for Windows sets
+// core.autocrlf=true for every repo). With it off, a file git had checked out as CRLF would show as edited in every line,
+// so those go back to the LF that git holds. A value someone set in this repo stays.
+function keepLineEndings(notes) {
+  if (git(notes, 'config', '--local', '--get', 'core.autocrlf').ok) return '';
+  const changed = git(notes, 'ls-files', '--eol', '-z').out.split('\0')
+    .map((l) => /^i\/lf\s+w\/(?:crlf|mixed)\s+attr\/\s*\t(.+)$/s.exec(l)).filter(Boolean).map((m) => m[1]);
+  const edited = new Set(git(notes, 'diff', '--name-only', '-z').out.split('\0'));
+  for (const rel of changed) {
+    const f = path.join(notes, rel);
+    fs.writeFileSync(f, fs.readFileSync(f, 'latin1').replace(/\r\n/g, '\n'), 'latin1');
+  }
+  const set = git(notes, 'config', '--local', 'core.autocrlf', 'false');
+  if (!set.ok) throw new Stop(`git config in .build-memo failed: ${set.err}`);
+  // git still has the CRLF size of the files nobody edited, and would call them changed: add them again, the same text.
+  const same = changed.filter((rel) => !edited.has(rel));
+  if (same.length) git(notes, 'add', '--', ...same);
+  return `; core.autocrlf false${changed.length ? `, ${changed.length} file(s) back to LF` : ''}`;
+}
+
 function notesRepo(target) {
   const notes = path.join(target, '.build-memo'), ignore = path.join(notes, '.gitignore');
   const have = lf(read(ignore) || '').split('\n').filter(Boolean);
   const missing = NOTES_GITIGNORE.filter((l) => !have.includes(l));
   if (missing.length) write(ignore, [...have, ...missing, ''].join('\n'));
-  if (hasOwnRepo(notes)) return '.build-memo/.git: kept';
+  if (hasOwnRepo(notes)) return `.build-memo/.git: kept${keepLineEndings(notes)}`;
   const init = git(notes, 'init', '--quiet', '-b', 'main');
   if (!init.ok) throw new Stop(`git init in .build-memo failed: ${init.err}`);
+  keepLineEndings(notes);
   git(notes, 'add', '-A');
   const c = git(notes, 'commit', '--quiet', '-m', `notes: their own repo, by setup-build-memo ${VERSION}`);
   return c.ok ? '.build-memo/.git: created, first commit made'
@@ -255,6 +281,56 @@ function diff(target, rel) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+// ── the project's own documents, sorted into the notes (the skill's § Documents) ──
+
+const textOf = (f) => { const b = fs.readFileSync(f); return b.includes(0) ? null : b.toString('utf8').replace(/^\uFEFF/, ''); };
+function filesUnder(p) {
+  if (!fs.statSync(p).isDirectory()) return [p];
+  return fs.readdirSync(p).filter((n) => n !== '.git' && n !== '.raw').flatMap((n) => filesUnder(path.join(p, n)));
+}
+
+function originals(target, args) {
+  const notes = path.join(target, '.build-memo');
+  if (!hasOwnRepo(notes)) throw new Stop('.build-memo has no repo of its own: install the framework first');
+  const copies = args.flatMap((a) => {
+    const p = path.resolve(target, a), rel = fwd(path.relative(target, p));
+    if (!fs.existsSync(p)) throw new Stop(`not there: ${a}. Nothing was copied.`);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || /^\.(build-memo|git)(\/|$)/.test(rel)) throw new Stop(`not a document of the project: ${a}. Nothing was copied.`);
+    return filesUnder(p);
+  }).map((f) => [f, path.join(notes, ORIGINALS, path.relative(target, f))]);
+  const there = copies.find(([, to]) => fs.existsSync(to));
+  if (there) throw new Stop(`copied before: ${fwd(path.relative(target, there[1]))}. Nothing was copied.`);
+  for (const [from, to] of copies) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); }
+  git(notes, 'add', '-f', '--', ORIGINALS);
+  const c = git(notes, 'commit', '--quiet', '-m', 'The project\'s documents as they were, before they are sorted into the notes', '--', ORIGINALS);
+  if (!c.ok) throw new Stop(`copied, but the commit in .build-memo failed (${(c.err || c.out).split('\n')[0]}): fix it and commit before going on`);
+  say(`${copies.length} file(s) in .build-memo/${ORIGINALS}/, commit ${git(notes, 'rev-parse', '--short', 'HEAD').out} of the notes' repo`);
+}
+
+// A heading's level, a quote mark or a tick box may change on the way; the words may not.
+const bare = (l) => l.trim().replace(/^(?:(?:#+|>|[-*] \[[ xX]\]|[-*])\s+)+/, '');
+
+function checkOriginals(target, also) {
+  const notes = path.join(target, '.build-memo'), from = path.join(notes, ORIGINALS);
+  if (!fs.existsSync(from)) throw new Stop(`no .build-memo/${ORIGINALS}/: nothing to check`);
+  const now = filesUnder(notes).filter((f) => !f.startsWith(from + path.sep));
+  const have = new Set([...now, ...also.map((a) => path.resolve(target, a))].flatMap((f) => (textOf(f) || '').split(/\r?\n/).map(bare)));
+  let lines = 0, missing = 0;
+  for (const f of filesUnder(from)) {
+    const rel = fwd(path.relative(from, f)), text = textOf(f);
+    if (text === null) { say(`${rel}: not text, not checked`); continue; }
+    text.split(/\r?\n/).forEach((l, i) => {
+      if (!/[\p{L}\p{N}]/u.test(l)) return;
+      lines++;
+      if (!have.has(bare(l))) { missing++; say(`${rel}:${i + 1}: ${l.trim()}`); }
+    });
+  }
+  const cr = now.filter((f) => (textOf(f) || '').includes('\r'));
+  for (const f of cr) say(`CRLF line endings: ${fwd(path.relative(target, f))}`);
+  say(`${lines} lines checked, ${missing} not found`);
+  if (missing || cr.length) process.exitCode = 1;
+}
+
 function uninstall(target) {
   const old = installed(target);
   if (!old) throw new Stop(`no ${MANIFEST} in ${fwd(target)}: nothing to uninstall`);
@@ -341,8 +417,10 @@ function main([cmd, ...args]) {
   else if (cmd === 'mod') setMod();
   else if (cmd === 'install' && rest[0]) install(resolveTarget(rest[0]), { loops, choices });
   else if (cmd === 'diff' && rest[1]) diff(resolveTarget(rest[0]), fwd(rest[1]));
+  else if (cmd === 'originals' && rest[1]) originals(resolveTarget(rest[0]), rest.slice(1));
+  else if (cmd === 'check-originals' && rest[0]) checkOriginals(resolveTarget(rest[0]), rest.slice(1));
   else if (cmd === 'uninstall' && rest[0]) uninstall(resolveTarget(rest[0]));
-  else throw new Stop('usage: build-memo-install.cjs status [<path>] | mod | install <path> [--loops|--no-loops] [--keep|--take|--merge <file>]… | diff <path> <file> | uninstall <path>');
+  else throw new Stop('usage: build-memo-install.cjs status [<path>] | mod | install <path> [--loops|--no-loops] [--keep|--take|--merge <file>]… | diff <path> <file> | originals <path> <file>… | check-originals <path> [<file>…] | uninstall <path>');
 }
 
 module.exports = { CORE, LOOPS };

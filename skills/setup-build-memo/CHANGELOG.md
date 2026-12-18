@@ -5,6 +5,14 @@ One entry per release, newest first. /setup-build-memo reads the entries between
 - **Notes steps**: what to do to the repo's own notes, so that they fit the new rules.
 - **New**: what the user will notice.
 
+## 0.7.1 · 2026-12-18
+- Moved: nothing.
+- Notes steps: none by hand. The update sets `core.autocrlf false` in the notes' repo (unless a value is set there) and puts
+  files that git had checked out with CRLF back to LF, as git holds them.
+- New: `/setup-build-memo documents` sorts a project's existing documents (plans, scopes, decisions) into the notes; the
+  originals stay in the notes' git, and a check lists each old line that is not in the notes · a phase of the loops is
+  run by an agent: what the user tests by hand comes at the end.
+
 ## 0.7.0 · 2026-12-15
 The first release as a skill, and the first with a version number.
 - Moved: nothing, as this is the first release.
